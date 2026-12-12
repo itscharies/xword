@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import type { Puzzle } from "../types.ts";
+import { memo, useMemo } from "react";
+import type { Cell, Puzzle } from "../types.ts";
 import type { Crossword } from "../hooks/useCrossword.ts";
 import { cursorClue, type RemoteCursor } from "../hooks/useSession.ts";
 
@@ -79,71 +79,121 @@ export function Grid({
             );
           }
           const isActive = xw.active.row === r && xw.active.col === c;
-          const inWord = xw.highlighted.has(k);
-          const isLinked = xw.linked.has(k);
-          const entry = xw.entries[r][c];
-          const afterBar = c > 0 && grid[r][c - 1].barRight;
-          const remote = cursorLayers?.rings.get(k);
-          const remoteFills = cursorLayers?.fills.get(k);
-          const cls = [
-            "cell",
-            cell.shaded ? "shaded" : "",
-            isActive ? "active" : inWord ? "word" : isLinked ? "linked" : "",
-            isActive && xw.rebus ? "rebus-sel" : "",
-            xw.wrong.has(k) ? "wrong" : "",
-            xw.revealed.has(k) ? "revealed" : "",
-            entry.length > 1 ? "multi" : "",
-            cell.barRight ? "bar-r" : "",
-            cell.barBottom ? "bar-b" : "",
-            afterBar ? "after-bar-r" : "",
-            remote ? "remote" : "",
-          ]
-            .filter(Boolean)
-            .join(" ");
-          // Rings nest inward, 3px per peer, then a single word tint floods
-          // the rest of the cell (a giant inset shadow composites over any
-          // background). The local player renders on top: their own active
-          // cell and word keep their highlight untinted.
-          const shadows = (remote ?? []).map(
-            (cur, i) => `inset 0 0 0 ${(i + 1) * 3}px ${cur.color}`,
-          );
-          if (remoteFills && !isActive && !inWord) {
-            shadows.push(
-              `inset 0 0 0 999px color-mix(in srgb, ${remoteFills} 24%, transparent)`,
-            );
-          }
-          const remoteStyle = shadows.length
-            ? ({ boxShadow: shadows.join(", ") } as React.CSSProperties)
-            : undefined;
           return (
-            <div
+            <GridCell
               key={k}
-              className={cls}
-              style={remoteStyle}
-              role="gridcell"
-              onClick={() => xw.selectCell(r, c)}
-            >
-              {cell.number !== undefined && (
-                <span className="num">{cell.number}</span>
-              )}
-              {cell.circled && <span className="circle" />}
-              {cell.barRight && <span className="sep sep-r" />}
-              {cell.barBottom && <span className="sep sep-b" />}
-              {entry && <span className="cell-letter">{entry}</span>}
-              {remote?.map((cur, i) => (
-                <span
-                  key={cur.sid}
-                  className={`rc-badge${i > 0 ? ` rc-badge-${i + 1}` : ""}`}
-                  style={{ background: cur.color }}
-                  title={cur.displayName}
-                >
-                  {cur.letter}
-                </span>
-              ))}
-            </div>
+              cell={cell}
+              row={r}
+              col={c}
+              afterBar={c > 0 && !!grid[r][c - 1].barRight}
+              state={
+                isActive
+                  ? "active"
+                  : xw.highlighted.has(k)
+                    ? "word"
+                    : xw.linked.has(k)
+                      ? "linked"
+                      : ""
+              }
+              rebusSel={isActive && xw.rebus}
+              wrong={xw.wrong.has(k)}
+              revealed={xw.revealed.has(k)}
+              entry={xw.entries[r][c]}
+              remote={cursorLayers?.rings.get(k)}
+              remoteFill={cursorLayers?.fills.get(k)}
+              selectCell={xw.selectCell}
+            />
           );
         }),
       )}
     </div>
   );
 }
+
+/** One open square. Memoized on primitive props (plus the puzzle's own cell
+ *  object and the hook's stable `selectCell`), so a keystroke re-renders the
+ *  handful of squares whose letter or highlight actually changed instead of
+ *  the whole grid — on a 15×15 that's the difference between ~4 cells and
+ *  ~190 per letter typed. */
+const GridCell = memo(function GridCell({
+  cell,
+  row,
+  col,
+  afterBar,
+  state,
+  rebusSel,
+  wrong,
+  revealed,
+  entry,
+  remote,
+  remoteFill,
+  selectCell,
+}: {
+  cell: Cell;
+  row: number;
+  col: number;
+  afterBar: boolean;
+  state: "active" | "word" | "linked" | "";
+  rebusSel: boolean;
+  wrong: boolean;
+  revealed: boolean;
+  entry: string;
+  remote: RemoteCursor[] | undefined;
+  remoteFill: string | undefined;
+  selectCell: (r: number, c: number) => void;
+}) {
+  const cls = [
+    "cell",
+    cell.shaded ? "shaded" : "",
+    state,
+    rebusSel ? "rebus-sel" : "",
+    wrong ? "wrong" : "",
+    revealed ? "revealed" : "",
+    entry.length > 1 ? "multi" : "",
+    cell.barRight ? "bar-r" : "",
+    cell.barBottom ? "bar-b" : "",
+    afterBar ? "after-bar-r" : "",
+    remote ? "remote" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  // Rings nest inward, 3px per peer, then a single word tint floods the rest
+  // of the cell (a giant inset shadow composites over any background). The
+  // local player renders on top: their own active cell and word keep their
+  // highlight untinted.
+  const shadows = (remote ?? []).map(
+    (cur, i) => `inset 0 0 0 ${(i + 1) * 3}px ${cur.color}`,
+  );
+  if (remoteFill && state !== "active" && state !== "word") {
+    shadows.push(
+      `inset 0 0 0 999px color-mix(in srgb, ${remoteFill} 24%, transparent)`,
+    );
+  }
+  const remoteStyle = shadows.length
+    ? ({ boxShadow: shadows.join(", ") } as React.CSSProperties)
+    : undefined;
+  return (
+    <div
+      className={cls}
+      style={remoteStyle}
+      role="gridcell"
+      onClick={() => selectCell(row, col)}
+    >
+      {cell.number !== undefined && <span className="num">{cell.number}</span>}
+      {cell.circled && <span className="circle" />}
+      {cell.barRight && <span className="sep sep-r" />}
+      {cell.barBottom && <span className="sep sep-b" />}
+      {entry && <span className="cell-letter">{entry}</span>}
+      {remote?.map((cur, i) => (
+        <span
+          key={cur.sid}
+          className={`rc-badge${i > 0 ? ` rc-badge-${i + 1}` : ""}`}
+          style={{ background: cur.color }}
+          title={cur.displayName}
+        >
+          {cur.letter}
+        </span>
+      ))}
+    </div>
+  );
+});

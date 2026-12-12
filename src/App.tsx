@@ -1341,7 +1341,12 @@ function Solver({
               </div>
             )}
           </div>
-          <ClueList puzzle={puzzle} xw={xw} remoteCursors={sApi?.cursors} />
+          {/* Desktop only: index.css hides .clues at this same breakpoint, so
+              on a phone rendering it meant re-running every clue row on
+              each keystroke for a list nobody can see. */}
+          {!isMobile && (
+            <ClueList puzzle={puzzle} xw={xw} remoteCursors={sApi?.cursors} />
+          )}
           {/* Not while the chat sheet is up: .main stays mounted behind it
               now, and AnagramOverlay keeps a window keydown listener that
               would otherwise still be feeding its letter pool. */}
