@@ -3350,6 +3350,49 @@ html.sc-locked {
   .app { min-height: 100svh; }
   .main { flex: 1 0 auto; min-height: 0; }
 
+  /* The solver and builder — the two pages with the on-screen keyboard —
+     don't scroll the document: .app is exactly one viewport tall and scrolls
+     inside itself, with the sticky action bar and keyboard bar pinned to
+     its edges just as they were to the window's.
+
+     The reason is iOS Safari. Its toolbar collapses only when the *document*
+     scrolls, and once collapsed, the bottom strip of the screen — where the
+     keyboard's bottom row sits — stops delivering touch events until the
+     finger lifts, while iOS decides whether the tap should re-expand the
+     toolbar. Keys there could only type on release and could never see a
+     hold (backspace repeat), and neither lifting the keyboard clear nor
+     listening for raw touches got around it. A document that never scrolls
+     never collapses the toolbar, so the strip never exists.
+
+     dvh is safe here for the same reason svh was needed above: with nothing
+     to scroll the toolbar can't change size mid-gesture, so the two are
+     equal except when the toolbar is hidden by hand, where dvh fills the
+     screen and svh would leave a gap under the keyboard. */
+  html:has(.solver.app, .builder.app),
+  html:has(.solver.app, .builder.app) body {
+    overflow: hidden;
+  }
+  .solver.app,
+  .builder.app {
+    height: 100dvh;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    /* A scroller's top padding insets where position: sticky pins, so the
+       action bar would stick 14px short of the top edge. The same space
+       goes on the first child instead and scrolls away with it. */
+    padding-top: 0;
+  }
+  .solver.app > :first-child,
+  .builder.app > :first-child {
+    margin-top: calc(14px + env(safe-area-inset-top, 0px));
+  }
+  /* Children keep their natural height; the column scrolls rather than
+     squeezing them (flex items would otherwise shrink to fit .app's now
+     definite height). */
+  .solver.app > *,
+  .builder.app > * { flex-shrink: 0; }
+
   /* Only the clue bar + keyboard stay put — position: sticky keeps it spaced
      correctly with no manual offset. */
   .mobile-bar {
@@ -3411,7 +3454,9 @@ html.sc-locked {
     gap: 0;
     position: sticky;
     top: 0;
-    height: 100svh;
+    /* One full scrollport of .app (see .solver.app above) — dvh to match
+       it; a percentage would resolve against .app's padded content box. */
+    height: 100dvh;
     min-height: 0;
   }
   /* .solve-body-scoped (not bare .main/.board): the fit attribute lives on

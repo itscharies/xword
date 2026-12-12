@@ -18,10 +18,14 @@ export function useStuck<T extends HTMLElement>() {
     const update = () =>
       el.classList.toggle("stuck", el.getBoundingClientRect().top <= 1);
     update();
-    window.addEventListener("scroll", update, { passive: true });
+    // Capture on the document: scroll events don't bubble, and on mobile the
+    // solver/builder scroll inside .app rather than the window (index.css),
+    // so a plain window listener would never hear them.
+    const opts = { passive: true, capture: true } as const;
+    document.addEventListener("scroll", update, opts);
     window.addEventListener("resize", update);
     return () => {
-      window.removeEventListener("scroll", update);
+      document.removeEventListener("scroll", update, opts);
       window.removeEventListener("resize", update);
     };
   }, []);
