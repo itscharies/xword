@@ -1539,15 +1539,28 @@ select.text-input.compact {
 /* iOS-style layout: every letter key is exactly 10% of the row, so the
    9-key home row centers itself with the same half-key inset per side as a
    real phone keyboard, and the bottom row's rebus/backspace share what the
-   7 letters leave over (15% each). Keys are transparent hit targets that
-   meet edge-to-edge — the visible "face" sits 3px inside, so taps landing
-   in the visual gaps still hit the nearest key. */
+   7 letters leave over (15% each). Keys are transparent boxes that meet
+   edge-to-edge — the visible "face" sits 3px inside.
+
+   The tap target is the whole .keyboard box, not the individual keys:
+   MobileKeyboard.tsx resolves each touch to the key under it or, failing
+   that, the nearest one. So everything the box covers is live — including
+   the home row's insets and, inside .mobile-bar (below), the bar's own
+   padding out to the screen edges and down through the home-indicator
+   zone. */
 .keyboard {
   display: none;
   flex-direction: column;
   width: 100%;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  /* The keyboard owns every touch that starts on it. With panning allowed, a
+     tap that drifted a few pixels became a scroll: the browser cancelled the
+     pointer and the key never registered. */
+  touch-action: none;
+  cursor: pointer;
 }
 .kb-row { display: flex; width: 100%; }
 .kb-row:nth-child(2) { justify-content: center; }
@@ -1558,11 +1571,10 @@ select.text-input.compact {
   background: none;
   border: 0;
   box-shadow: none;
-  /* whole key is the tap target; no text selection / tap highlight */
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
+  touch-action: none;
 }
 .kb-key > * { pointer-events: none; }
 .kb-key.wide { flex: 1 1 0; }
@@ -3353,6 +3365,22 @@ html.sc-locked {
     background: var(--bg);
     border-top: 2px solid var(--line);
   }
+  /* The keyboard's box (= its tap target, see .keyboard) swallows the bar's
+     padding around it: out to both screen edges, up through the gap to the
+     clue banner, and down through the bottom padding and home-indicator
+     inset. Its own padding puts the keys back, except at the sides, where
+     the faces run to 6px from the screen edge rather than the bar's 14px —
+     on a phone every pixel of key width counts for more than lining up
+     with the banner. */
+  .mobile-bar > .keyboard {
+    width: auto;
+    margin: -8px -14px calc(-12px - env(safe-area-inset-bottom, 0px));
+    padding: 8px calc(3px + env(safe-area-inset-right, 0px))
+      calc(12px + env(safe-area-inset-bottom, 0px))
+      calc(3px + env(safe-area-inset-left, 0px));
+  }
+  /* No banner above it (the builder): take the bar's whole top padding. */
+  .mobile-bar > .keyboard:first-child { margin-top: -12px; padding-top: 12px; }
 
   /* [data-grid-fit="canvas"]: the grid keeps its full cell size and pans/
      zooms inside a viewport-sized canvas (GridCanvas.tsx) instead of
