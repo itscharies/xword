@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { Puzzle } from "./types.ts";
 import { isSource } from "./lib/sources.ts";
@@ -1001,6 +1001,20 @@ function Solver({
   const chatUnread = Math.max(0, (sApi?.comments.length ?? 0) - chatSeenCount);
   const chatOverlayOpen = !!sApi && !!user && sessionChatOpen && isMobile;
   const gridFit = useGridFit();
+  // Mobile, fit mode: .solve-body is one viewport tall and sticks once the
+  // header above it has scrolled away (index.css) — until then its bottom
+  // hangs below the fold and the keyboard bar rides up over the grid. Start
+  // with the header already scrolled off so the grid is whole from the first
+  // frame; scrolling up brings the title back. (Canvas mode does the same
+  // from GridCanvas, which also re-does it when a pan starts.)
+  useLayoutEffect(() => {
+    if (gridFit === "canvas") return;
+    if (!matchMedia("(max-width: 820px)").matches) return;
+    const body = document.querySelector(".solve-body");
+    if (body && body.getBoundingClientRect().top > 1) {
+      body.scrollIntoView({ block: "start" });
+    }
+  }, [gridFit, puzzle]);
   const actionbarRef = useStuck<HTMLDivElement>();
   const { isFullscreen, toggle: toggleFullscreen } = useFullscreen();
   const anagramPool = useAnagramPool();

@@ -3404,7 +3404,12 @@ html.sc-locked {
     z-index: 30;
     /* full-bleed past the app's horizontal padding, flush to the bottom edge */
     margin: 0 -14px;
-    padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+    /* Under the keys: 12px, or — on a phone with a home indicator — the
+       inset less 14px. The indicator itself only occupies the bottom third
+       of that inset, so padding by all of it plus 12px left a band of dead
+       space under the keyboard taller than a key gap needs. */
+    --bar-bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) - 14px));
+    padding: 12px 14px var(--bar-bottom);
     background: var(--bg);
     border-top: 2px solid var(--line);
   }
@@ -3417,61 +3422,85 @@ html.sc-locked {
      with the banner. */
   .mobile-bar > .keyboard {
     width: auto;
-    margin: -8px -14px calc(-12px - env(safe-area-inset-bottom, 0px));
+    margin: -8px -14px calc(-1 * var(--bar-bottom));
     padding: 8px calc(3px + env(safe-area-inset-right, 0px))
-      calc(12px + env(safe-area-inset-bottom, 0px))
+      var(--bar-bottom)
       calc(3px + env(safe-area-inset-left, 0px));
   }
   /* No banner above it (the builder): take the bar's whole top padding. */
   .mobile-bar > .keyboard:first-child { margin-top: -12px; padding-top: 12px; }
 
-  /* [data-grid-fit="canvas"]: the grid keeps its full cell size and pans/
-     zooms inside a viewport-sized canvas (GridCanvas.tsx) instead of
-     shrinking to the screen width. .solve-body (actionbar + main +
-     mobile-bar) becomes a real, one-viewport-tall, position: sticky box
-     instead of its normal no-op display: contents — the page can still
-     scroll by the header's height (same as "fit width" — scroll up and only
-     the actionbar icon row stays visible), but once .solve-body itself hits
+  /* The solver proper (.solve-body: actionbar + main + mobile-bar) is a
+     real, one-viewport-tall, position: sticky box rather than its normal
+     no-op display: contents. The page can still scroll by the header's
+     height — scroll up and the title comes back — but once .solve-body hits
      the top of the viewport it's stuck there, so .board (the one flexible
-     row in between) is capped rather than free to grow, and hands its space
-     to the canvas viewport. That capped height also means a taller
-     mobile-bar (a long clue wrapping to two lines) squeezes .board
-     automatically, with no extra JS.
-     100svh, not 100dvh: dvh tracks the browser chrome shrinking/growing as
-     you scroll, so a sticky element sized with it is fighting the exact
-     scroll gesture that's supposed to reveal it — the browser resizes the
-     viewport mid-scroll and this box's edges (and .board's capped height)
-     shift with it, reading as the grid/keyboard getting clipped right at the
-     top/bottom edge. svh is the small, worst-case viewport (chrome fully
-     expanded) and never changes during scroll, so nothing shifts underfoot. */
-  [data-grid-fit="canvas"] .solve-body {
+     row in between) is capped rather than free to grow. Whatever the bars
+     leave is exactly what the grid gets: a taller mobile-bar (a long clue
+     wrapping to two or three lines) squeezes .board automatically, with no
+     extra JS.
+
+     Both grid modes use it. "Fit" sizes the grid to the board's width *and*
+     height (below), so it's always wholly visible rather than running under
+     the keyboard on a short screen or a long clue. "Canvas" hands the same
+     space to its pan/zoom viewport.
+
+     dvh to match .solver.app, the scroller this sticks inside (see there
+     for why dvh is safe now that the document itself never scrolls). */
+  .solve-body {
     display: flex;
     flex-direction: column;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    min-height: 0;
+  }
+  .solve-body .main {
+    display: flex;
+    /* Without this it defaults to row: .board's flex: 1 1 auto would then
+       size its *width* (the main axis), while its height falls back to the
+       base .main rule's align-items: start — i.e. sized to fit its content
+       instead of being capped, so there'd be no height deficit to hand to
+       the grid. Column makes height the main axis instead. */
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .solve-body .board {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  /* Fit mode: the largest grid that fits the board — full width when the
+     height allows, otherwise sized off the leftover height (100cqh, less
+     the hard shadow that hangs below it) times its aspect ratio. Centred in
+     whatever is left over either way. Same technique as the desktop
+     .grid-fit rule above. */
+  .solve-body .grid-fit {
+    flex: 1 1 auto;
+    min-height: 0;
+    container-type: size;
+    display: grid;
+    place-items: center;
+  }
+  .solve-body .grid-fit .grid {
+    width: min(100%, calc((100cqh - var(--sh)) * var(--cols) / var(--rows)));
+  }
+
+  /* [data-grid-fit="canvas"]: the grid keeps its full cell size and pans/
+     zooms inside a viewport-sized canvas (GridCanvas.tsx) instead of
+     shrinking to fit. */
+  [data-grid-fit="canvas"] .solve-body {
     /* No gap: the canvas viewport runs right up to the actionbar and the
        keyboard bar, so panned content clips at those edges instead of at a
        dead strip 12px short of them. The resting inset the gap used to
        provide lives inside the canvas instead (FIT_PAD in GridCanvas.tsx). */
     gap: 0;
-    position: sticky;
-    top: 0;
-    /* One full scrollport of .app (see .solver.app above) — dvh to match
-       it; a percentage would resolve against .app's padded content box. */
-    height: 100dvh;
-    min-height: 0;
   }
   /* .solve-body-scoped (not bare .main/.board): the fit attribute lives on
      the root, and the builder's .main/.board — which never render a canvas —
      must not inherit the solver's canvas layout. */
   [data-grid-fit="canvas"] .solve-body .main {
-    display: flex;
-    /* Without this it defaults to row: .board's flex: 1 1 auto would then
-       size its *width* (the main axis), while its height falls back to the
-       base .main rule's align-items: start — i.e. sized to fit its content
-       instead of being capped, so there'd be no height deficit for the
-       canvas viewport to fill. Column makes height the main axis instead. */
-    flex-direction: column;
-    flex: 1 1 auto;
-    min-height: 0;
     /* Bleed past .app's 14px side padding, like .actionbar/.mobile-bar do,
        so the pan/zoom viewport gets the full screen width. No padding put
        back: the canvas clamps its own edges (FIT_PAD in GridCanvas.tsx).
@@ -3481,15 +3510,18 @@ html.sc-locked {
     width: calc(100% + 28px);
     margin: 0 -14px;
   }
-  [data-grid-fit="canvas"] .solve-body .board {
-    flex: 1 1 auto;
-    min-height: 0;
+  /* The solver skeleton isn't laid out in the sticky box above — canvas
+     mode's full-bleed version would render the shimmer as an unpadded slab —
+     so while loading the page is a plain flowing column. */
+  .solve-body:has(.sk-grid) { display: contents; }
+  /* …and its grid wrapper stays a plain block: a size container with no
+     capped height to measure would collapse the shimmer to nothing. */
+  .solve-body .grid-fit:has(.sk-grid) {
+    display: block;
+    flex: none;
+    container-type: normal;
   }
-  /* The solver skeleton has no pan/zoom canvas — canvas mode's full-bleed
-     sticky layout above would render the shimmer as an unpadded slab, so
-     while loading the page always lays out like "fit width". */
-  [data-grid-fit="canvas"] .solve-body:has(.sk-grid) { display: contents; }
-  [data-grid-fit="canvas"] .solve-body .main:has(.sk-grid) {
+  .solve-body .main:has(.sk-grid) {
     width: 100%;
     margin: 0;
     flex: 1 0 auto;
