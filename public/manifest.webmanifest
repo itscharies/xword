@@ -1,7 +1,7 @@
 {
   "name": "The Daily Grid",
   "short_name": "Daily Grid",
-  "description": "Every day's crosswords from the NYT, LA Times, Seattle Times, Guardian and New Yorker — in one place.",
+  "description": "Daily crosswords from the NYT, LA Times, Seattle Times, Guardian and New Yorker — every paper, one place.",
   "start_url": "/xword/",
   "scope": "/xword/",
   "display": "standalone",

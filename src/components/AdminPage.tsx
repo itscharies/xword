@@ -14,10 +14,11 @@ import {
   type DailyPoint,
   type UserRef,
 } from "../lib/admin.ts";
-import { isSource, SOURCES } from "../lib/sources.ts";
+import { isSource, SOURCES, SOURCE_SHORT } from "../lib/sources.ts";
 import { VISIBILITY_LABEL } from "../lib/puzzles.ts";
 import { Logo } from "./Logo.tsx";
 import { Avatar } from "./Avatar.tsx";
+import { PaperLogo } from "./PaperLogo.tsx";
 import { TileListSkeleton } from "./Skeleton.tsx";
 
 const BASE = import.meta.env.BASE_URL;
@@ -146,7 +147,7 @@ function Overview({ onNavigate }: { onNavigate: Navigate }) {
           head={["Source", "Started", "Completed", "Rate", "Solvers", "Median time", "Rating"]}
           numeric={[1, 2, 3, 4, 5, 6]}
           rows={data.sources.map((s) => [
-            sourceLabel(s.source),
+            <SourceName source={s.source} />,
             fmt(s.started),
             fmt(s.completed),
             pct(s.completed, s.started),
@@ -652,6 +653,19 @@ const hours = (seconds: number) =>
   seconds < 3600 ? `${Math.round(seconds / 60)}m` : `${(seconds / 3600).toFixed(1)}h`;
 
 const sourceLabel = (s: string) => (isSource(s) ? SOURCES[s].label : s);
+
+/** A source as the home page names it: the paper's nameplate, then which of
+ *  its puzzles this is. Falls back to the raw id for a source this build
+ *  doesn't know. */
+function SourceName({ source }: { source: string }) {
+  if (!isSource(source)) return <>{source}</>;
+  return (
+    <span className="admin-source">
+      <PaperLogo paper={SOURCES[source].paper} />
+      <span className="admin-source-kind">{SOURCE_SHORT[source]}</span>
+    </span>
+  );
+}
 
 function shortDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {

@@ -10,6 +10,7 @@
 
 import { puzzleTypeOf, type Cell, type Clue, type Puzzle } from "../types.ts";
 import { SOURCE_ORDER, type PuzzleSource } from "./sources.ts";
+import { patternOf } from "./pattern.ts";
 import type { AccentId } from "./theme.ts";
 
 // ---------------------------------------------------------------------------
@@ -425,6 +426,7 @@ interface RawFeedRow {
   tie: number;
   puzzle_type: string | null;
   mutual_progress: ReturnType<typeof mockListMutualProgress>;
+  pattern: string | null;
 }
 
 function tupleGt(a: [number, number, number, string], b: [number, number, number, string]): boolean {
@@ -481,6 +483,7 @@ function mockListArchiveFeed(params: {
         p_source: null,
         p_puzzle_date: null,
       }),
+      pattern: patternOf(p.data), // mirrors puzzle_pattern()
     }));
 
   const syndicatedRows: RawFeedRow[] = db.syndicated_puzzles
@@ -503,6 +506,7 @@ function mockListArchiveFeed(params: {
         p_source: s.source,
         p_puzzle_date: s.puzzle_date,
       }),
+      pattern: patternOf(s.data),
     }));
 
   const merged = [...communityRows, ...syndicatedRows].sort((a, b) =>

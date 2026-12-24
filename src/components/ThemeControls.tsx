@@ -5,6 +5,7 @@ import {
   getAdvanceAnywhere,
   getAutoAdvance,
   getAutocheck,
+  getShowReveal,
   getBackfillGaps,
   getBackspacePrevWord,
   getGridFit,
@@ -18,6 +19,7 @@ import {
   setAdvanceAnywhere,
   setAutoAdvance,
   setAutocheck,
+  setShowReveal,
   setBackfillGaps,
   setBackspacePrevWord,
   setGridFit,
@@ -203,6 +205,11 @@ export function ThemeControls() {
           get={getAutocheck}
           set={setAutocheck}
           label="Check letters as you type"
+        />
+        <PrefRow
+          get={getShowReveal}
+          set={setShowReveal}
+          label="Show the Reveal button"
         />
       </div>
 

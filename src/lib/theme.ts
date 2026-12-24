@@ -1,3 +1,4 @@
+import { brandMarkSvg } from "./brandMark.ts";
 export type Mode = "light" | "dark" | "system";
 
 /** Selectable bright accent colours (kept in sync with [data-accent] in CSS). */
@@ -103,27 +104,11 @@ export function setAccent(accent: AccentId): void {
   }
 }
 
-/** Redraw the favicon (the highlighted-word mark) in the current accent colour,
- * read live from the applied CSS variables, as an inline data-URI. */
+/** Redraw the favicon (lib/brandMark.ts) with its centre tile in the current
+ * accent colour, read live from the applied CSS variables, as a data-URI. */
 export function updateFavicon(): void {
-  const cs = getComputedStyle(root());
-  const active = cs.getPropertyValue("--accent").trim() || "#ffe500";
-  const word = cs.getPropertyValue("--accent-deep").trim() || active;
-  const OPEN = "#ededed";
-  const BLOCK = "#000000";
-  const BG = "#1c1c1c";
-  const p = [0, 11, 22];
-  const cell = (x: number, y: number, fill: string) =>
-    `<rect x="${x}" y="${y}" width="10" height="10" fill="${fill}"/>`;
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">` +
-    `<rect width="32" height="32" fill="${BG}"/>` +
-    // A "T" (for "The"): highlighted word across the top, white stem down the
-    // middle, the active square at the top centre.
-    cell(p[0], p[0], word) + cell(p[1], p[0], active) + cell(p[2], p[0], word) +
-    cell(p[0], p[1], BLOCK) + cell(p[1], p[1], OPEN) + cell(p[2], p[1], BLOCK) +
-    cell(p[0], p[2], BLOCK) + cell(p[1], p[2], OPEN) + cell(p[2], p[2], BLOCK) +
-    `</svg>`;
+  const accent = getComputedStyle(root()).getPropertyValue("--accent").trim() || "#ffe500";
+  const svg = brandMarkSvg(accent);
   let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
   if (!link) {
     link = document.createElement("link");
@@ -276,6 +261,15 @@ export const { get: getAdvanceAnywhere, set: setAdvanceAnywhere } = boolPref(
 /** Check letters against the solution as they're typed, marking wrong ones. */
 export const { get: getAutocheck, set: setAutocheck } = boolPref(
   "xword:autocheck",
+  false,
+  { notify: true },
+);
+
+/** Offer Reveal while solving — the toolbar button and its Ctrl+B/R/G
+ *  shortcuts. Off unless asked for, so an answer is never one stray tap
+ *  away; Check stays available either way. */
+export const { get: getShowReveal, set: setShowReveal } = boolPref(
+  "xword:showReveal",
   false,
   { notify: true },
 );

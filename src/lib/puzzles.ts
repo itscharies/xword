@@ -83,6 +83,10 @@ export interface ArchiveFeedItem {
   completions: number;
   /** Mutuals' progress on this puzzle, projected onto the feed query. */
   mutualProgress: MutualProgress[];
+  /** The grid's block layout (lib/pattern.ts) for the tile's thumbnail.
+   *  Null from a backend that predates the feed's `pattern` column — the
+   *  tile then simply has no thumbnail. */
+  pattern: string | null;
 }
 
 interface RawFeedRow {
@@ -99,6 +103,7 @@ interface RawFeedRow {
   tie: number;
   puzzle_type: string | null;
   mutual_progress: MutualProgress[] | null;
+  pattern?: string | null;
 }
 
 /** The four scalar keyset-pagination params `list_archive_feed` needs to
@@ -195,6 +200,7 @@ export async function listArchivePage(opts: {
     type: r.kind === 0 ? ((r.puzzle_type as PuzzleType) ?? "regular") : null,
     completions: r.completions ?? 0,
     mutualProgress: r.mutual_progress ?? [],
+    pattern: r.pattern ?? null,
   }));
 
   const last = rows[rows.length - 1];

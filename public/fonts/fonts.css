@@ -1,15 +1,23 @@
 @font-face {
-  font-family: 'SN Pro';
+  font-family: 'Figtree';
   font-style: normal;
-  font-weight: 200 800;
+  font-weight: 300 800;
   font-display: swap;
-  src: url('./sn-pro.woff2') format('woff2');
+  src: url('./figtree.woff2') format('woff2');
 }
 
 @font-face {
-  font-family: 'Jaro';
+  font-family: 'Manufacturing Consent';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('./jaro.woff2') format('woff2');
+  src: url('./manufacturing-consent.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Libre Caslon Text';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./libre-caslon-text.woff2') format('woff2');
 }

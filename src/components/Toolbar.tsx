@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Crossword, RevealScope } from "../hooks/useCrossword.ts";
-import { getAutocheck } from "../lib/theme.ts";
+import { getAutocheck, getShowReveal } from "../lib/theme.ts";
 import { RebusIcon } from "./RebusIcon.tsx";
 import { Tip } from "./Tip.tsx";
 import { AnagramIcon, CheckIcon, ChevronDownIcon, CommentIcon, EyeIcon, ResetIcon } from "./icons.tsx";
@@ -95,7 +95,10 @@ export function Toolbar({
       ) : (
         <Dropdown label="Check" icon={<CheckIcon />} onPick={xw.check} disabled={xw.completed} />
       )}
-      <Dropdown label="Reveal" icon={<EyeIcon />} onPick={xw.reveal} disabled={xw.completed} />
+      {/* Off by default — opted into under Settings › Checking. */}
+      {getShowReveal() && (
+        <Dropdown label="Reveal" icon={<EyeIcon />} onPick={xw.reveal} disabled={xw.completed} />
+      )}
       {xw.isCryptic ? (
         <button
           className="btn anagram-btn"

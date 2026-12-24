@@ -94,14 +94,14 @@ export function Avatar({
         }),
       )}
       {/* The app's body face (loaded globally in index.html), not the
-          decorative "Jaro" brand-title face — it's already on the page, so
+          decorative brand-title face — it's already on the page, so
           an inline SVG <text> here picks it up for free. */}
       <text
         x={centerMid}
         y={centerMid}
         textAnchor="middle"
         dominantBaseline="central"
-        fontFamily='"SN Pro", ui-sans-serif, sans-serif'
+        fontFamily='"Figtree", ui-sans-serif, sans-serif'
         fontWeight={800}
         fontSize={sizeOf(AVATAR_CENTER) * 0.9}
         fill="#000"

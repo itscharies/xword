@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { Puzzle } from "./types.ts";
-import { isSource } from "./lib/sources.ts";
+import { isSource, SOURCES, SOURCE_SHORT, puzzleTheme } from "./lib/sources.ts";
 import type { PuzzleSource } from "./lib/sources.ts";
 import {
   applyAccent,
@@ -143,6 +143,17 @@ async function fetchSyndicatedPuzzle(
 
 /** Local (browser) "today" as an ISO date string, matching Puzzle.isoDate's
  *  format. */
+/** "Thursday, 24 December 2026" in the viewer's locale — the solver header's
+ *  date, matching the home page's day headings. */
+function longDate(iso: string): string {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 function isFutureIso(iso: string): boolean {
   const d = new Date();
   const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -1182,8 +1193,22 @@ function Solver({
         <div className="header-left">
           <Logo onClick={onOpenArchive} />
           <div className="title-block">
-            <h1>{puzzle.title}</h1>
+            {puzzle.source ? (
+              // A syndicated puzzle is titled by where it's from — the
+              // paper, then which of its puzzles this is — in plain type:
+              // the paper's own logo would fight the site's beside it. Its
+              // date and any theme move down into the byline.
+              <h1>
+                {SOURCES[puzzle.source].paper} {SOURCE_SHORT[puzzle.source]}
+              </h1>
+            ) : (
+              <h1>{puzzle.title}</h1>
+            )}
             <div className="byline">
+              {puzzle.source && `${longDate(puzzle.isoDate)} · `}
+              {puzzle.source && puzzleTheme(puzzle.source, puzzle.title)
+                ? `${puzzleTheme(puzzle.source, puzzle.title)} · `
+                : ""}
               By {puzzle.author || "Anonymous"}
               {puzzle.editor ? ` · Edited by ${puzzle.editor}` : ""}
               {saveStatus === "error" && (

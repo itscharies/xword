@@ -66,6 +66,27 @@ export const SOURCES: Record<PuzzleSource, SourceMeta> = {
   "tny-mini": { label: "New Yorker Mini", paper: "New Yorker", type: "Mini" },
 };
 
+/** What a puzzle is called once its paper is already named beside it — the
+ * home page groups tiles under each paper's nameplate, where repeating
+ * "Guardian" on every tile would be noise. */
+export const SOURCE_SHORT: Record<PuzzleSource, string> = {
+  nyt: "Crossword",
+  latimes: "Crossword",
+  "st-large": "Crossword",
+  "st-midi": "Midi",
+  "st-mini": "Mini",
+  "gdn-quick": "Quick",
+  "gdn-cryptic": "Cryptic",
+  "gdn-quiptic": "Quiptic",
+  "gdn-quick-cryptic": "Quick Cryptic",
+  "gdn-mini": "Mini",
+  "ind-sunday": "Sunday Crossword",
+  "ind-cryptic": "Cryptic",
+  "ind-mini": "Mini",
+  "tny-crossword": "Crossword",
+  "tny-mini": "Mini",
+};
+
 /** Display + tie-break order when several puzzles share a date. The first
  * appearance of each `type` here also sets the Type filter order, so a Mini
  * source sits before the first Cryptic to land Mini between Crossword/Cryptic. */
@@ -106,4 +127,18 @@ export const TYPES: string[] = [
 
 export function isSource(s: string): s is PuzzleSource {
   return (SOURCE_ORDER as string[]).includes(s);
+}
+
+/** A syndicated puzzle's theme name, when its title carries one. NYT bakes
+ * it into a long title after the year ("NY Times, Sun, Jun 21, 2026 Double
+ * Meanings" -> "Double Meanings"); the AmuseLabs sets use the theme as the
+ * title outright (date-only titles were already replaced with the source
+ * label at parse time, so a title that still differs from the label is a
+ * real theme — e.g. midi). */
+export function puzzleTheme(source: PuzzleSource, title: string): string | null {
+  if (source === "nyt") {
+    const m = title.match(/\b\d{4}\b\s+(.+)$/);
+    return m ? m[1] : null;
+  }
+  return title !== SOURCES[source].label ? title : null;
 }

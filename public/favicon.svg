@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" fill="#1c1c1c" />
-  <!-- A "T" (for "The"): a highlighted word across the top with the bright
-       active square at the centre, and a white stem down the middle. -->
-  <!-- row 0: highlighted word / active centre -->
-  <rect x="0" y="0" width="10" height="10" fill="#c9b200" />
-  <rect x="11" y="0" width="10" height="10" fill="#ffe500" />
-  <rect x="22" y="0" width="10" height="10" fill="#c9b200" />
-  <!-- row 1 -->
-  <rect x="0" y="11" width="10" height="10" fill="#000000" />
-  <rect x="11" y="11" width="10" height="10" fill="#ededed" />
-  <rect x="22" y="11" width="10" height="10" fill="#000000" />
-  <!-- row 2 -->
-  <rect x="0" y="22" width="10" height="10" fill="#000000" />
-  <rect x="11" y="22" width="10" height="10" fill="#ededed" />
-  <rect x="22" y="22" width="10" height="10" fill="#000000" />
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#000"/><rect x="24" y="3" width="52" height="18" fill="#ededed"/><rect x="79" y="3" width="18" height="18" fill="#ededed"/><rect x="3" y="24" width="18" height="52" fill="rgb(255,246,166)"/><rect x="24" y="24" width="52" height="52" fill="#ffe500"/><rect x="79" y="24" width="18" height="52" fill="rgb(255,246,166)"/><rect x="3" y="79" width="18" height="18" fill="#ededed"/><rect x="24" y="79" width="52" height="18" fill="#ededed"/><path transform="translate(28.74 69.69) scale(0.06261)" d="M65 26L41 26Q67-23 110-62Q154-101 214-118Q239-142 261-169Q283-196 283-242L283-392Q283-432 291-463Q299-493 320-515L293-515Q275-498 264-477Q253-457 253-422L253-357L253-272Q253-221 232-186Q211-151 176-130Q142-108 103-98L95-118Q130-138 138-177Q146-217 146-268L146-271L126-271Q100-271 88-257Q76-244 78-222L63-222Q49-246 49-272Q49-320 78-339Q107-358 146-364L146-384Q146-422 160-440Q175-457 198-472L263-515L148-515Q114-515 100-538Q87-561 87-593Q88-626 96-655L113-654Q118-633 134-625Q150-617 175-617L403-617Q489-617 541-580Q593-544 616-482Q638-419 638-339Q638-274 623-214Q607-153 584-107L376 8Q311-38 232-38Q186-38 142-22Q98-5 65 26M430-507Q417-512 403-513Q388-515 374-515L374-347L512-416Q501-449 481-473Q461-497 430-507M298-130Q324-130 350-125L350-511Q325-492 316-463Q307-434 307-392L307-242Q307-202 292-175Q277-148 256-127Q277-130 298-130M518-392L374-320L374-256L525-332Q523-365 518-392M479-69Q500-122 513-181Q526-239 526-306L374-229L374-120Q433-105 479-69" fill="#000"/></svg>

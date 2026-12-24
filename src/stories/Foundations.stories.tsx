@@ -185,8 +185,8 @@ export const Type: Story = () => (
     <h2>Heading two</h2>
     <h3>Heading three</h3>
     <p>
-      Body text set in SN Pro. The brand wordmark above uses Jaro, reserved
-      for the title alone.
+      Body text set in Figtree. The brand wordmark above uses Manufacturing
+      Consent, reserved for the title alone.
     </p>
     <p style={{ color: "var(--muted)" }}>Muted text for secondary detail.</p>
   </div>

@@ -58,17 +58,24 @@ export function ArchiveDaySkeleton({ count }: { count: number }) {
   return (
     <section className="archive-day" aria-busy="true" aria-label="Loading puzzles">
       <h2 className="archive-day-head">
-        <Sk w={150} h={14} lh={18} />
+        <Sk w={220} h={20} lh={24} />
       </h2>
-      <ul className="card-list">
-        {Array.from({ length: count }, (_, i) => (
-          <Card key={i}>
-            <Sk w={`${52 + ((i * 17) % 30)}%`} h={16} lh={21} />
-            {i % 3 !== 1 && <Sk w={`${68 + ((i * 23) % 24)}%`} h={14} lh={18} />}
-            <Sk w={`${34 + ((i * 11) % 18)}%`} h={13} lh={17} />
-          </Card>
-        ))}
-      </ul>
+      <section className="paper-card">
+        <h3 className="paper-head">
+          <Sk w={170} h={22} />
+        </h3>
+        <ul className="card-list paper-tiles">
+          {Array.from({ length: count }, (_, i) => (
+            <Card key={i} className="tile">
+              <Sk w={54} h={54} />
+              <div className="tile-text" style={{ flex: 1 }}>
+                <Sk w={`${52 + ((i * 17) % 30)}%`} h={15} lh={18} />
+                <Sk w={`${40 + ((i * 11) % 24)}%`} h={12} lh={15} />
+              </div>
+            </Card>
+          ))}
+        </ul>
+      </section>
     </section>
   );
 }

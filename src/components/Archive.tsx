@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import type { PuzzleSource } from "../lib/sources.ts";
-import { SOURCES, PAPERS, TYPES, TYPE_LABEL } from "../lib/sources.ts";
+import { SOURCES, SOURCE_SHORT, PAPERS, TYPES, TYPE_LABEL, puzzleTheme } from "../lib/sources.ts";
+import { patternOf } from "../lib/pattern.ts";
 import { getFilters, setFilters, type Filters } from "../lib/theme.ts";
 import { Modal } from "./Modal.tsx";
 import { ThemeControls } from "./ThemeControls.tsx";
@@ -51,6 +52,8 @@ import {
 import { Avatar } from "./Avatar.tsx";
 import { AvatarStack } from "./AvatarStack.tsx";
 import { Card } from "./Card.tsx";
+import { GridThumb } from "./GridThumb.tsx";
+import { PaperLogo } from "./PaperLogo.tsx";
 
 function formatDate(iso: string): string {
   const d = new Date(`${iso}T00:00:00`);
@@ -60,13 +63,6 @@ function formatDate(iso: string): string {
     day: "numeric",
     year: "numeric",
   });
-}
-
-/** Themed NYT puzzles tack a name onto the title after the year, e.g.
- * "NY Times, Sun, Jun 21, 2026 Double Meanings" -> "Double Meanings". */
-function themeName(title: string): string | null {
-  const m = title.match(/\b\d{4}\b\s+(.+)$/);
-  return m ? m[1] : null;
 }
 
 const PROGRESS_STATUSES = ["Complete", "In progress", "Not started"] as const;
@@ -463,14 +459,11 @@ export function Archive({
 
   return (
     <div className="app archive">
-      <header className="header">
-        <h1 className="archive-heading brand">
-          {/* A real navigation, not SPA routing: clicking the wordmark on the
-              page it already lives on reloads fresh. */}
-          <a className="brand-link" href={import.meta.env.BASE_URL}>
-            The Daily Grid
-          </a>
-        </h1>
+      <header className="header home-header">
+        <div className="home-bar">
+          <button className="btn filters-btn" onClick={() => setShowFilters(true)}>
+            <FilterIcon /> Filters{filterCount > 0 ? ` (${filterCount})` : ""}
+          </button>
         <div className="header-right">
           {sessionsEnabled && (
             <button
@@ -519,14 +512,16 @@ export function Archive({
           >
             <SettingsIcon />
           </button>
+          </div>
         </div>
+        <h1 className="archive-heading brand masthead">
+          {/* A real navigation, not SPA routing: clicking the wordmark on the
+              page it already lives on reloads fresh. */}
+          <a className="brand-link" href={import.meta.env.BASE_URL}>
+            The Daily Grid
+          </a>
+        </h1>
       </header>
-
-      <div className="archive-filters-bar">
-        <button className="btn filters-btn" onClick={() => setShowFilters(true)}>
-          <FilterIcon /> Filters{filterCount > 0 ? ` (${filterCount})` : ""}
-        </button>
-      </div>
 
       {loading ? (
         <ArchiveSkeleton />
@@ -559,8 +554,17 @@ export function Archive({
           {days.map(([iso, dayItems]) => (
             <section className="archive-day" key={iso}>
               <h2 className="archive-day-head">{formatDate(iso)}</h2>
-              <ul className="card-list">
-                {dayItems.map((it) =>
+              <PaperGroups
+                items={dayItems}
+                paperOf={(it) =>
+                  it.kind === "syndicated"
+                    ? SOURCES[it.source!].paper
+                    : user && it.authorProfile?.user_id === user.id
+                      ? MINE_GROUP
+                      : FOLLOWING_GROUP
+                }
+              >
+                {(it) =>
                   it.kind === "community" ? (
                     <CommunityItem
                       key={it.id}
@@ -581,9 +585,9 @@ export function Archive({
                       swipe={swipe}
                       onProgressChange={bumpProgress}
                     />
-                  ),
-                )}
-              </ul>
+                  )
+                }
+              </PaperGroups>
             </section>
           ))}
         </>
@@ -673,6 +677,46 @@ export function Archive({
         </Modal>
       )}
     </div>
+  );
+}
+
+/** Nameplates for the community groups, which sit among the papers' cards
+ *  on a day — the same split the Sources filter chips make. */
+const MINE_GROUP = "Your puzzles";
+const FOLLOWING_GROUP = "From people you follow";
+const COMMUNITY_GROUP = "Community puzzles";
+
+/** One day's tiles, gathered into a card per paper: the paper's nameplate
+ *  (PaperLogo) over its puzzles. Groups appear in the order their first
+ *  item does — the feed already sorts community puzzles ahead of syndicated
+ *  ones and papers by source priority, so no re-sorting here. */
+function PaperGroups<T>({
+  items,
+  paperOf,
+  children,
+}: {
+  items: T[];
+  paperOf: (item: T) => string;
+  children: (item: T) => ReactNode;
+}) {
+  const groups = new Map<string, T[]>();
+  for (const it of items) {
+    const paper = paperOf(it);
+    const list = groups.get(paper);
+    if (list) list.push(it);
+    else groups.set(paper, [it]);
+  }
+  return (
+    <>
+      {[...groups.entries()].map(([paper, list]) => (
+        <section className="paper-card" key={paper}>
+          <h3 className="paper-head">
+            <PaperLogo paper={paper} />
+          </h3>
+          <ul className="card-list paper-tiles">{list.map(children)}</ul>
+        </section>
+      ))}
+    </>
   );
 }
 
@@ -801,8 +845,11 @@ function OfflineFallback({
       {days.map(([iso, dayPuzzles]) => (
         <section className="archive-day" key={iso}>
           <h2 className="archive-day-head">{formatDate(iso)}</h2>
-          <ul className="card-list">
-            {dayPuzzles.map((p) => (
+          <PaperGroups
+            items={dayPuzzles}
+            paperOf={(p) => (p.kind === "syndicated" ? SOURCES[p.source!].paper : COMMUNITY_GROUP)}
+          >
+            {(p) => (
               <OfflineItem
                 key={p.key}
                 cached={p}
@@ -810,8 +857,8 @@ function OfflineFallback({
                 swipe={swipe}
                 onProgressChange={onProgressChange}
               />
-            ))}
-          </ul>
+            )}
+          </PaperGroups>
         </section>
       ))}
     </>
@@ -868,8 +915,14 @@ function OfflineItem({
 
   const { puzzle } = cached;
   return (
-    <SwipeTile enabled={swipe} onPress={onOpen} swipeLeft={removeAction} swipeRight={solvedAction}>
-      <span className="ai-source">{cached.kind === "syndicated" ? SOURCES[cached.source!].label : puzzle.title}</span>
+    <SwipeTile
+      enabled={swipe}
+      onPress={onOpen}
+      swipeLeft={removeAction}
+      swipeRight={solvedAction}
+      pattern={patternOf(puzzle)}
+    >
+      <span className="ai-source">{cached.kind === "syndicated" ? SOURCE_SHORT[cached.source!] : puzzle.title}</span>
       {cached.kind === "syndicated" && puzzle.title !== SOURCES[cached.source!].label && (
         <span className="ai-theme">{puzzle.title}</span>
       )}
@@ -1072,16 +1125,30 @@ function SwipeTile({
   onPress,
   swipeLeft,
   swipeRight,
+  pattern,
   children,
 }: {
   enabled: boolean;
   onPress: () => void;
   swipeLeft: SwipeAction;
   swipeRight: SwipeAction;
+  /** The puzzle's block layout, drawn as the tile's thumbnail when known. */
+  pattern?: string | null;
   children: ReactNode;
 }) {
   const s = useSwipeActions({ swipeLeft, swipeRight });
-  if (!enabled) return <Card onPress={onPress}>{children}</Card>;
+  const body = (
+    <>
+      {pattern && <GridThumb pattern={pattern} />}
+      <div className="tile-text">{children}</div>
+    </>
+  );
+  if (!enabled)
+    return (
+      <Card className="tile" onPress={onPress}>
+        {body}
+      </Card>
+    );
   const a = s.panel?.action;
   return (
     <li
@@ -1105,8 +1172,8 @@ function SwipeTile({
         </div>
       )}
       <div ref={s.faceRef} className="swipe-face" {...s.faceProps}>
-        <Card as="div" onPress={onPress}>
-          {children}
+        <Card as="div" className="tile" onPress={onPress}>
+          {body}
         </Card>
       </div>
     </li>
@@ -1133,13 +1200,10 @@ function SyndicatedItem({
   const { user } = useAuth();
   const source = item.source!;
   const date = item.puzzleDate!;
-  // NYT bakes the theme into a long title; the AmuseLabs sets use the theme
-  // as the title outright (date-only titles were already replaced with the
-  // source label at parse time, so a title that still differs from the
-  // label is a real theme — e.g. midi).
-  const mainLabel = SOURCES[source].label;
-  const theme =
-    source === "nyt" ? themeName(item.title) : item.title !== SOURCES[source].label ? item.title : null;
+  // The paper is named on the card's nameplate, so the tile says only which
+  // of its puzzles this is.
+  const mainLabel = SOURCE_SHORT[source];
+  const theme = puzzleTheme(source, item.title);
   const { done, pct } = progressOf(loadProgress(source, date));
 
   const offlineKey = syndicatedOfflineKey(source, date);
@@ -1183,6 +1247,7 @@ function SyndicatedItem({
       onPress={() => onPick(source, date)}
       swipeLeft={downloadAction}
       swipeRight={solvedAction}
+      pattern={item.pattern}
     >
       <span className="ai-source">{mainLabel}</span>
       {theme && <span className="ai-theme">{theme}</span>}
@@ -1264,9 +1329,11 @@ function CommunityItem({
       onPress={() => onOpen(item.id)}
       swipeLeft={downloadAction}
       swipeRight={solvedAction}
+      pattern={item.pattern}
     >
       <div className="ai-row">
-        {item.authorProfile && (
+        {/* The grid thumbnail takes the avatar's place when there is one. */}
+        {item.authorProfile && !item.pattern && (
           <Avatar
             username={item.authorProfile.username}
             displayName={item.authorProfile.display_name}

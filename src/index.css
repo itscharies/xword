@@ -11,21 +11,21 @@
      the-way-in size (see GridCanvas.tsx). Big enough to stay tappable on a
      15x15 grid. */
   --min-cell: 42px;
-  font-family: "SN Pro", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+  font-family: "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
     Roboto, Helvetica, Arial, sans-serif;
 }
 
 [data-theme="dark"] {
   /* Dark-grey page so black borders/shadows have real contrast. */
-  --bg: #1c1c1c;
-  --fg: #e6e6e6; /* soft light-grey instead of harsh pure white */
-  --muted: #8f8f8f;
-  --surface: #2b2b2b; /* panels/buttons: lighter tiles on the grey page */
-  --surface-2: #383838;
+  --bg: #242424;
+  --fg: #f2f2f2; /* soft light-grey instead of harsh pure white */
+  --muted: #b4b4b4;
+  --surface: #2f2f2f; /* panels/buttons: lighter tiles on the grey page */
+  --surface-2: #3a3a3a;
   --line: #000000; /* borders + gridlines + circles: black */
   --shadow-col: #000000; /* shadows: black */
-  --cell-bg: #2b2b2b; /* open cells */
-  --cell-fg: #e6e6e6;
+  --cell-bg: #2f2f2f; /* open cells */
+  --cell-fg: #f2f2f2;
   --cell-block: #000000; /* blocked squares: solid black, like the gridlines */
   --grid-line: #000000;
   --shaded: #3c3c3c;
@@ -138,6 +138,7 @@ summary,
    affordances like the theme segmented control are untouched on purpose. */
 .box,
 .modal,
+.paper-card,
 .account-summary,
 /* Children only: .card reads --nested-shadow itself (to go flat inside a
    modal), so setting it on .card directly would flatten every card. */
@@ -384,7 +385,7 @@ summary,
    puzzle byline — bigger and full-contrast so it reads as one. */
 .account-page .title-block h1 {
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--fg);
 }
 
@@ -403,17 +404,23 @@ summary,
   min-width: 0;
 }
 
-.timer-group { display: flex; align-items: center; gap: 8px; }
+/* stretch, not center: the timer takes its height from the buttons beside
+   it rather than from its own padding + line-height, which only matched
+   them for one font. */
+.timer-group { display: flex; align-items: stretch; gap: 8px; }
 
 .timer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-variant-numeric: tabular-nums;
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 600;
   background: var(--accent-2);
   color: #000;
   border: var(--bw) solid var(--line);
   box-shadow: var(--sh) var(--sh) 0 var(--shadow-col);
-  padding: 7px 14px;
+  padding: 0 14px;
   min-width: 74px;
   text-align: center;
 }
@@ -506,14 +513,14 @@ summary,
 }
 .offline-puzzle-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .offline-puzzle-title {
-  font-weight: 700;
+  font-weight: 600;
   font-size: 14px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.save-status-error { color: var(--fg); font-weight: 700; }
+.save-status-error { color: var(--fg); font-weight: 600; }
 .save-status-queued { color: var(--muted); }
 
 /* The one base look for every text input and select — surface fill, thick
@@ -586,7 +593,7 @@ select.text-input.compact {
 }
 .setting-label {
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 1px;
   color: var(--muted);
@@ -605,16 +612,29 @@ select.text-input.compact {
   justify-content: space-between;
   gap: 10px;
   margin: 0;
-  padding-bottom: 14px;
+  padding-bottom: 6px;
   border-bottom: var(--bw) solid var(--line);
 }
+/* Same register as the home page's day headings. */
 .account-section-head h2 {
   margin: 0;
-  font-size: 14px;
+  font-size: 20px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
+  line-height: 1.2;
+}
+/* A header's action (+ New, Find people) is the compact button — the 2px /
+   3px weight of the solver's action bar — so it sits beside the heading
+   instead of towering over it. :active restated because .btn's own press
+   travels var(--sh), which overshoots a 3px shadow. */
+.account-section-head .btn {
+  height: 34px;
+  padding: 0 12px;
+  border-width: 2px;
+  box-shadow: 3px 3px 0 var(--shadow-col);
+}
+.account-section-head .btn:active {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 var(--shadow-col);
 }
 .account-empty { color: var(--muted); font-size: 13px; margin: 0; }
 
@@ -734,7 +754,7 @@ select.text-input.compact {
 }
 .account-summary svg { flex-shrink: 0; }
 .account-identity { flex: 1; min-width: 0; }
-.account-display-name { font-weight: 700; }
+.account-display-name { font-weight: 600; }
 
 /* ===========================================================================
    Admin stats page (/admin) — the account page's section blocks, with stat
@@ -757,14 +777,14 @@ select.text-input.compact {
 }
 .admin-stat-label {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);
 }
 .admin-stat-value {
   font-size: 28px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--fg);
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
@@ -794,7 +814,7 @@ select.text-input.compact {
 }
 .admin-chart-readout {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--fg);
   font-variant-numeric: tabular-nums;
 }
@@ -833,7 +853,7 @@ select.text-input.compact {
 .admin-table th {
   text-align: left;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);
@@ -878,7 +898,7 @@ select.text-input.compact {
   margin-left: 6px;
   padding: 0 5px;
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   background: var(--accent-2);
@@ -900,7 +920,7 @@ select.text-input.compact {
      anagram helper's controls). */
   padding: 9px 18px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 20px;
   transition: background 0.08s, box-shadow 0.08s;
 }
@@ -1015,7 +1035,7 @@ select.text-input.compact {
   box-shadow: var(--nested-shadow, var(--sh) var(--sh) 0 var(--shadow-col));
   padding: 9px 16px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   /* Shared control metric: .btn and .text-input both use this line-height,
      so a button and any input (whatever its font-size) land on the same
      height when they share a row. */
@@ -1091,7 +1111,7 @@ select.text-input.compact {
   font-size: 0.7em;
   line-height: 0.82;
   letter-spacing: 1.5px;
-  font-weight: 800;
+  font-weight: 700;
   text-align: center;
 }
 /* The keyboard key needs a small nudge for the font's vertical metrics; the
@@ -1258,7 +1278,7 @@ select.text-input.compact {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 550;
+  font-weight: 650;
   text-transform: uppercase;
   /* ~60% of a single square's width — scales with the cell, no upper cap so
      small grids (mini/midi) with large cells get proportionally large text. */
@@ -1406,7 +1426,7 @@ select.text-input.compact {
   left: 1px;
   /* ~24% of a single square's width — scales with the cell, no upper cap. */
   font-size: max(5px, calc(24cqw / var(--cols)));
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
   /* Dim a touch vs the letters, but keep it legible on any cell colour. */
   color: color-mix(in srgb, currentColor 55%, transparent);
@@ -1451,7 +1471,7 @@ select.text-input.compact {
   border: 0;
   padding: 0 16px;
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 700;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -1474,7 +1494,7 @@ select.text-input.compact {
 }
 .clue-banner .text:active { cursor: grabbing; }
 /* Bold but secondary — the clue number/direction sits behind the clue text. */
-.clue-banner .text b { white-space: nowrap; font-weight: 800; color: rgba(0, 0, 0, 0.5); }
+.clue-banner .text b { white-space: nowrap; font-weight: 700; color: rgba(0, 0, 0, 0.5); }
 /* Match the enumeration "(3)" to the "1A" label rather than the muted grey used
    in the clue list — grey reads as off-theme on the accent-coloured banner. */
 .clue-banner .enum { color: rgba(0, 0, 0, 0.5); }
@@ -1493,7 +1513,7 @@ select.text-input.compact {
   font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 1px;
-  font-weight: 800;
+  font-weight: 700;
   color: #000;
   background: var(--accent-2);
   border: var(--bw) solid var(--line);
@@ -1525,11 +1545,11 @@ select.text-input.compact {
 .clue-col li.active {
   background: color-mix(in srgb, var(--accent-2) 26%, transparent);
   border-left-color: var(--accent-2);
-  font-weight: 700;
+  font-weight: 600;
 }
 .clue-col li.crossing { background: var(--surface-2); }
 .clue-col li.linked { border-left-color: var(--accent-2); border-left-style: dashed; }
-.clue-col li .cn { font-weight: 800; color: var(--muted); min-width: 24px; text-align: right; }
+.clue-col li .cn { font-weight: 700; color: var(--muted); min-width: 24px; text-align: right; }
 .clue-col li.done .ct { color: var(--muted); text-decoration: line-through; }
 /* Word-length enumeration after a clue, e.g. (4,5) — kept subtle. */
 .enum { color: var(--muted); white-space: nowrap; }
@@ -1657,7 +1677,7 @@ select.text-input.compact {
 .ana-row { display: flex; gap: 8px; align-items: center; }
 .ana-label {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--muted);
@@ -1668,7 +1688,7 @@ select.text-input.compact {
   flex: 1;
   min-width: 0;
   font-size: inherit;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 2px;
   text-transform: uppercase;
 }
@@ -1683,7 +1703,7 @@ select.text-input.compact {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 22px;
   background: var(--surface);
   border: var(--bw) solid var(--line);
@@ -1858,7 +1878,7 @@ select.text-input.compact {
 }
 .sc-name {
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--muted);
 }
 .sc-body {
@@ -1991,7 +2011,7 @@ select.text-input.compact {
   background: var(--accent-2);
   color: #000;
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
 }
 
@@ -2097,7 +2117,7 @@ html.sc-locked {
 .sc-sheet-title {
   margin: 0;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);
@@ -2124,7 +2144,7 @@ html.sc-locked {
    the app's two close affordances identical. */
 .sc-sheet-head .btn.icon-btn.sc-sheet-close {
   font-size: 22px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
 }
 
@@ -2220,7 +2240,7 @@ html.sc-locked {
 .howto h3 {
   margin: 0 0 5px;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -2240,11 +2260,11 @@ html.sc-locked {
 .shortcuts { border-collapse: collapse; margin: 4px 0; font-size: 14px; }
 .shortcuts td { padding: 3px 0; vertical-align: top; }
 .shortcuts td:first-child {
-  font-weight: 700;
+  font-weight: 600;
   padding-right: 18px;
   white-space: nowrap;
 }
-.modal-title { margin: 0 0 10px; font-size: 24px; font-weight: 800; }
+.modal-title { margin: 0 0 10px; font-size: 24px; font-weight: 700; }
 .modal p { color: var(--muted); margin: 4px 0; }
 /* Sizes to the panel; the close button hangs outside it. */
 .modal-wrap { position: relative; max-width: 100%; }
@@ -2259,7 +2279,7 @@ html.sc-locked {
   border: var(--bw) solid var(--line);
   box-shadow: var(--sh) var(--sh) 0 var(--shadow-col);
   font-size: 22px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
 }
 /* Too narrow to hang off the side — float above the top-right corner
@@ -2300,7 +2320,7 @@ html.sc-locked {
 }
 .modal .big-time {
   font-size: 34px;
-  font-weight: 800;
+  font-weight: 700;
   margin: 14px 0;
   background: var(--accent-2);
   color: #000;
@@ -2426,19 +2446,21 @@ html.sc-locked {
 
 /* ---- archive page ------------------------------------------------------- */
 
-.archive-heading { margin: 0; font-size: 24px; font-weight: 800; }
+.archive-heading { margin: 0; }
+.archive.app { max-width: 960px; }
 /* The home wordmark is a plain link to "/" — a real page load, the closest
    thing a SPA has to a refresh button. Styling all comes from .brand. */
 .brand-link { color: inherit; text-decoration: none; }
 
-/* "The Daily Grid" brand title — Jaro display face, with the letters
-   outlined (text-stroke) and a hard offset drop shadow to match the brutalist
-   UI. Size scales with the viewport and never wraps, so it stays on one line
-   on a phone. */
+/* "The Daily Grid" brand title — a newspaper-nameplate blackletter
+   (Manufacturing Consent), with the letters outlined (text-stroke) and the
+   same hard offset drop shadow as the cards. This is the compact wordmark
+   every page's header carries; the home page scales it up into a masthead
+   (.masthead below). Never wraps. */
 .brand {
-  font-family: "Jaro", "SN Pro", sans-serif;
+  font-family: "Manufacturing Consent", "Figtree", serif;
   font-weight: 400;
-  font-size: clamp(30px, 8.5vw, 52px);
+  font-size: clamp(30px, 8vw, 40px);
   line-height: 1;
   white-space: nowrap;
   /* Always white fill so the black outline + shadow define the letters in both
@@ -2448,11 +2470,37 @@ html.sc-locked {
   /* paint-order draws the stroke behind the fill, so the outline sits outside
      the letters instead of eating into them. Width is doubled since only the
      outer half shows. */
-  -webkit-text-stroke: 5px var(--line);
+  -webkit-text-stroke: 4px var(--line);
   paint-order: stroke fill;
   /* drop-shadow (not text-shadow) so the shadow is cast from the outlined
      shape — text-shadow ignores the stroke. */
+  filter: drop-shadow(3px 3px 0 var(--shadow-col));
+}
+
+/* The home page's masthead: the wordmark at front-page size, centred under
+   the utility row, casting the full card-depth shadow. */
+.home-header {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 18px;
+}
+.home-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.masthead {
+  text-align: center;
+  font-size: clamp(50px, 14.5vw, 116px);
+  -webkit-text-stroke: 6px var(--line);
   filter: drop-shadow(var(--sh) var(--sh) 0 var(--shadow-col));
+  /* Room for the shadow and the blackletter descenders. */
+  padding: 0 0 10px;
+}
+@media (max-width: 480px) {
+  .masthead { -webkit-text-stroke: 5px var(--line); }
 }
 
 /* Fullscreen mode (desktop only — the toggle is hidden below the 820px
@@ -2509,21 +2557,9 @@ html.sc-locked {
   }
 }
 
-/* The persistent home link's wordmark matches the home page's size exactly —
-   only on narrow screens does it drop a bit, since those headers also carry
-   a page heading or puzzle title beside it. */
-@media (max-width: 480px) {
-  .logo-wordmark {
-    font-size: clamp(22px, 7vw, 30px);
-    -webkit-text-stroke: 4px var(--line);
-    filter: drop-shadow(3px 3px 0 var(--shadow-col));
-  }
-}
-
 /* The Filters button that opens the filters modal, replacing the old
    always-visible chip bar. */
-.archive-filters-bar { margin: 4px 0 16px; }
-.filters-btn { font-weight: 700; }
+.filters-btn { font-weight: 600; }
 
 /* Filter chips inside the modal — wrap onto multiple lines rather than
    scrolling sideways, since the modal gives them vertical room. */
@@ -2539,7 +2575,7 @@ html.sc-locked {
   padding: 5px 12px;
   font: inherit;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   transition: transform 0.08s, box-shadow 0.08s, background 0.08s;
 }
@@ -2557,7 +2593,7 @@ html.sc-locked {
 .archive-offline-notice { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
 
 /* One section per date. */
-.archive-day { margin-bottom: 22px; }
+.archive-day { margin-bottom: 26px; }
 .archive-more { display: flex; justify-content: center; padding: 8px 0 28px; }
 
 /* Source/affiliation notice at the foot of the archive; the full statement
@@ -2581,14 +2617,12 @@ html.sc-locked {
 }
 .link-btn:hover { color: var(--fg); }
 .archive-day-head {
-  margin: 0 0 10px;
-  font-size: 14px;
+  margin: 0 0 16px;
+  font-size: 20px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
+  line-height: 1.2;
   border-bottom: var(--bw) solid var(--line);
-  padding-bottom: 5px;
+  padding-bottom: 6px;
 }
 
 .card-list {
@@ -2629,8 +2663,8 @@ html.sc-locked {
   transform: var(--nested-press, translate(var(--sh), var(--sh)));
   box-shadow: var(--nested-shadow, 0 0 0 var(--shadow-col));
 }
-.ai-date { font-size: 16px; font-weight: 700; }
-.ai-source { font-size: 16px; font-weight: 700; }
+.ai-date { font-size: 16px; font-weight: 600; }
+.ai-source { font-size: 16px; font-weight: 600; }
 .ai-theme { font-size: 14px; font-weight: 600; }
 .ai-author { font-size: 13px; color: var(--muted); }
 .ai-row { display: flex; align-items: center; gap: 10px; }
@@ -2661,7 +2695,7 @@ html.sc-locked {
 }
 
 /* completion-modal rating */
-.rate-label { margin-top: 16px !important; font-weight: 700; color: var(--fg) !important; }
+.rate-label { margin-top: 16px !important; font-weight: 600; color: var(--fg) !important; }
 .rate-stars { display: flex; justify-content: center; margin-top: 4px; }
 
 /* Corner badge: a check for solved puzzles, a % for in-progress ones. */
@@ -2684,7 +2718,7 @@ html.sc-locked {
 .ai-pct {
   padding: 0 7px;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 @media (hover: hover) {
@@ -2778,7 +2812,7 @@ html.sc-locked {
 }
 .ai-mutual-pct {
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
@@ -2900,7 +2934,7 @@ html.sc-locked {
 .swipe-tile[data-armed] .swipe-panel-body { transform: scale(1.1); }
 .swipe-panel-label {
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   text-align: center;
@@ -2926,7 +2960,7 @@ html.sc-locked {
   flex-direction: column;
   gap: 4px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -2952,7 +2986,7 @@ html.sc-locked {
 .builder-setting { display: flex; align-items: center; gap: 8px; }
 .builder-field-label {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -2965,7 +2999,7 @@ html.sc-locked {
   height: 20px;
   border: 2px solid var(--line);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--muted);
 }
 /* Focus lands on the Tip trigger wrapping the ⓘ, not the ⓘ itself. */
@@ -3022,7 +3056,7 @@ html.sc-locked {
 .clue-answer {
   font-family: ui-monospace, monospace;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 2px;
   color: var(--muted);
 }
@@ -3031,7 +3065,7 @@ html.sc-locked {
 .clue-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .clue-links-label {
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
   color: var(--muted);
@@ -3042,7 +3076,7 @@ html.sc-locked {
   gap: 4px;
   padding: 2px 7px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   background: var(--accent-2);
   color: #000;
   border: 2px solid var(--line);
@@ -3076,7 +3110,7 @@ html.sc-locked {
   max-width: 95%;
   overflow: hidden;
   font-size: max(5px, calc(18cqw / var(--cols)));
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
   color: var(--ants);
   opacity: 0.75;
@@ -3161,7 +3195,7 @@ html.sc-locked {
   padding: 8px 10px;
   border-bottom: 2px solid var(--line);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
   color: var(--muted);
@@ -3193,7 +3227,7 @@ html.sc-locked {
   background: var(--surface-2);
   border: 2px solid transparent;
   padding: 5px 8px;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 13px;
   letter-spacing: 0.5px;
 }
@@ -3232,7 +3266,7 @@ html.sc-locked {
 }
 /* Flipped above the chip when there's no room below (anchor its bottom edge). */
 .def-popover.above { transform: translateY(-100%); }
-.def-title { font-weight: 800; margin-bottom: 4px; }
+.def-title { font-weight: 700; margin-bottom: 4px; }
 .def-extract { margin: 0 0 8px; }
 .def-msg { margin: 0 0 8px; color: var(--muted); }
 .def-foot {
@@ -3243,7 +3277,7 @@ html.sc-locked {
   font-size: 11px;
 }
 .def-src { color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
-.def-foot a { color: var(--accent-deep); font-weight: 700; text-decoration: none; }
+.def-foot a { color: var(--accent-deep); font-weight: 600; text-decoration: none; }
 .def-foot a:hover { text-decoration: underline; }
 
 @media (max-width: 820px) {
@@ -3330,7 +3364,7 @@ html.sc-locked {
   .toolbar .btn .btn-icon { display: inline-flex; }
 
   .timer {
-    padding: 5px 9px;
+    padding: 0 9px;
     font-size: 15px;
     min-width: 52px;
     border-width: 2px;
@@ -3577,7 +3611,7 @@ html.sc-locked {
   align-items: center;
   justify-content: center;
   font-size: max(5px, calc(20cqw / var(--cols)));
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
   color: #000;
   pointer-events: none;
@@ -3620,7 +3654,7 @@ html.sc-locked {
   align-items: center;
   justify-content: center;
   font-size: 9px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
   color: #000;
 }
@@ -3741,3 +3775,132 @@ html.sc-locked {
   font-size: 13px;
   font-weight: 600;
 }
+
+/* ---- home page: one card per paper ------------------------------------- */
+
+/* A day's puzzles are grouped by where they come from: each paper (and each
+   community group) is one card casting the one hard shadow — its nameplate
+   on top, its puzzles as flat tiles on the grey well below (flat through the
+   nested-shadow contract; .paper-card is in that list above). */
+.paper-card {
+  background: var(--surface);
+  border: var(--bw) solid var(--line);
+  box-shadow: var(--sh) var(--sh) 0 var(--shadow-col);
+  margin-bottom: 20px;
+}
+.paper-card:last-child { margin-bottom: 0; }
+.paper-head {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  min-height: 54px;
+  padding: 8px 16px;
+  border-bottom: var(--bw) solid var(--line);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.paper-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+  padding: 14px;
+  background: var(--surface-2);
+}
+/* A swipe tile's slot casts its own shadow and sits down when pressed —
+   inside a paper card it goes flat like every other nested control. */
+.paper-card .swipe-tile,
+.paper-card .swipe-tile[data-pressed] {
+  box-shadow: none;
+  transform: none;
+}
+
+/* A puzzle tile: the puzzle's own grid as a thumbnail, then its text. */
+.card.tile {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 9px;
+  min-height: 78px;
+}
+.tile-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  /* Clear of the corner badges. */
+  padding-right: 22px;
+}
+.tile .ai-source { font-size: 15px; line-height: 1.2; }
+.tile .ai-theme { font-size: 13px; line-height: 1.25; }
+.tile .ai-author { font-size: 12px; line-height: 1.25; }
+
+/* Always a square frame; the grid's own squares are drawn inside it, and a
+   non-square puzzle is padded out to the frame with black squares. */
+.grid-thumb {
+  flex: none;
+  display: block;
+  border: 2px solid var(--line);
+}
+.grid-thumb-cells { fill: var(--cell-bg); }
+.grid-thumb-block { fill: var(--cell-block); }
+.grid-thumb-void { fill: var(--surface-2); }
+.grid-thumb-lines { fill: none; stroke: var(--grid-line); stroke-width: 0.09; }
+/* Dark mode's open cells are nearly as dark as its blocks — at thumbnail
+   size the pattern only reads with light squares. */
+[data-theme="dark"] .grid-thumb-cells { fill: #d6d6d6; }
+
+/* Newspaper nameplates (components/PaperLogo.tsx). A logo is its SVG used
+   as a mask over currentColor, so it follows the theme and any hover
+   colour; its box is sized in em by the component. A paper without a logo
+   file gets its name typeset instead. */
+.paper-logo { line-height: 1.05; white-space: nowrap; }
+.paper-logo-img {
+  display: inline-block;
+  flex: none;
+  max-width: 100%;
+  vertical-align: middle;
+  background: currentColor;
+  -webkit-mask: var(--logo) no-repeat left center / contain;
+  mask: var(--logo) no-repeat left center / contain;
+}
+.paper-logo-ind { font-family: "Libre Caslon Text", serif; font-weight: 700; font-size: 1.24em; letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* ---- solver: paper-titled header and clue cards ------------------------- */
+
+@media (min-width: 821px) {
+  /* Logo and title share one row, like a paper's nameplate and its section
+     name, instead of stacking. */
+  .solver .header-left {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px 24px;
+    flex-wrap: wrap;
+  }
+
+  /* Each clue list is a card, headed the way the home page heads a paper:
+     the name on the card's own surface over a rule. The column keeps a
+     shadow's width of room so the hard shadow isn't clipped. */
+  .solver .clues { padding: 0 var(--sh) var(--sh) 0; }
+  .solver .clue-col {
+    background: var(--surface);
+    border: var(--bw) solid var(--line);
+    box-shadow: var(--sh) var(--sh) 0 var(--shadow-col);
+  }
+  .solver .clue-col h2 {
+    margin: 0;
+    padding: 10px 14px;
+    background: transparent;
+    color: var(--fg);
+    border: 0;
+    border-bottom: var(--bw) solid var(--line);
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}
+
+/* ---- admin: sources named by nameplate ---------------------------------- */
+.admin-source { display: inline-flex; align-items: baseline; gap: 10px; }
+.admin-source-kind { font-weight: 600; }

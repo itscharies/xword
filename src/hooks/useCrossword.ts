@@ -6,6 +6,7 @@ import {
   getAdvanceAnywhere,
   getAutoAdvance,
   getAutocheck,
+  getShowReveal,
   getBackfillGaps,
   getBackspacePrevWord,
   getSkipFilledClues,
@@ -819,10 +820,14 @@ export function useCrossword(puzzle: Puzzle, saved: Progress | null, coop?: Coop
       // Check / reveal shortcuts (matching the Seattle Times bindings):
       //   Ctrl+B/R/G reveal box/word/grid; Ctrl+X/C/E check box/word/grid.
       if (e.ctrlKey && !e.metaKey && !e.altKey) {
+        // The reveal bindings go with the Reveal button: hidden in Settings,
+        // they're left to the browser rather than giving an answer away.
         const combos: Record<string, () => void> = {
-          b: () => reveal("cell"),
-          r: () => reveal("word"),
-          g: () => reveal("puzzle"),
+          ...(getShowReveal() && {
+            b: () => reveal("cell"),
+            r: () => reveal("word"),
+            g: () => reveal("puzzle"),
+          }),
           x: () => check("cell"),
           c: () => check("word"),
           e: () => check("puzzle"),
