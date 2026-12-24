@@ -3801,7 +3801,10 @@ html.sc-locked {
   line-height: 1.1;
 }
 .paper-tiles {
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  /* Three across at most: a column is never narrower than a third of the
+     row (less its two 12px gaps), so a wide page can't fit a fourth — and
+     never narrower than 210px, so it drops to two, then one, as it shrinks. */
+  grid-template-columns: repeat(auto-fill, minmax(max(210px, (100% - 24px) / 3), 1fr));
   gap: 12px;
   padding: 14px;
   background: var(--surface-2);
