@@ -1683,8 +1683,8 @@ select.text-input.compact {
   0% { opacity: 1; transform: translate(0, 0) rotate(0); }
   /* Fades out through the middle of the fall, so pieces thin away around
      the lower half of the screen rather than dropping off the bottom. */
-  40% { opacity: 1; }
-  80% { opacity: 0; }
+  50% { opacity: 1; }
+  90% { opacity: 0; }
   100% { opacity: 0; transform: translate(var(--drift), 105vh) rotate(var(--spin)); }
 }
 @media (prefers-reduced-motion: reduce) {
