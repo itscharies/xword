@@ -1,4 +1,5 @@
 import { formatTime } from "../hooks/useTimer.ts";
+import { Confetti } from "./Confetti.tsx";
 import { Modal } from "./Modal.tsx";
 import { StarRating } from "./StarRating.tsx";
 
@@ -16,7 +17,8 @@ export function CompletionModal({
   onClose: () => void;
 }) {
   return (
-    <Modal title="🎉 Solved!" onClose={onClose}>
+    <Modal title="Solved!" onClose={onClose}>
+      <Confetti />
       <p>You completed the puzzle in</p>
       <div className="big-time">{formatTime(elapsed)}</div>
       {usedReveal && <p>(with some revealed help)</p>}

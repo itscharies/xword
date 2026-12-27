@@ -1646,6 +1646,7 @@ select.text-input.compact {
   align-items: center;
   justify-content: center;
   z-index: 50;
+  animation: overlay-in 0.16s ease-out;
   /* env() insets keep dialogs (and the × that floats beside/above them)
      clear of the status bar, home indicator, and landscape notch in an
      installed PWA (viewport-fit=cover); zero in a regular browser tab. */
@@ -1654,6 +1655,42 @@ select.text-input.compact {
     calc(20px + env(safe-area-inset-bottom, 0px))
     calc(20px + env(safe-area-inset-left, 0px));
 }
+@keyframes overlay-in {
+  from { opacity: 0; }
+}
+/* The dialog itself settles up a few pixels as the dim fades in. No fill
+   mode: once done, the wrapper carries no transform at all. */
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+.modal-wrap { animation: modal-in 0.2s ease-out; }
+
+/* Completion confetti: above the dialog, never in the way of a tap. */
+.confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 51;
+  overflow: hidden;
+  pointer-events: none;
+}
+.confetti span {
+  position: absolute;
+  top: -20px;
+  opacity: 0;
+  animation: confetti-fall linear both;
+}
+@keyframes confetti-fall {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  /* Fades out through the middle of the fall, so pieces thin away around
+     the lower half of the screen rather than dropping off the bottom. */
+  40% { opacity: 1; }
+  80% { opacity: 0; }
+  100% { opacity: 0; transform: translate(var(--drift), 105vh) rotate(var(--spin)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confetti { display: none; }
+}
+
 .modal {
   position: relative;
   background: var(--surface);
