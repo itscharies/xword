@@ -1,9 +1,19 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 
 /** Anything Tab can land on. `[tabindex="-1"]` stays out: those are
  *  programmatic focus targets, not tab stops. */
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+// Pointers currently held down, tracked page-wide so a dialog can tell when
+// it opened mid-press.
+const pointersDown = new Set<number>();
+if (typeof window !== "undefined") {
+  const lift = (e: PointerEvent) => pointersDown.delete(e.pointerId);
+  window.addEventListener("pointerdown", (e) => pointersDown.add(e.pointerId), true);
+  window.addEventListener("pointerup", lift, true);
+  window.addEventListener("pointercancel", lift, true);
+}
 
 /** Shared modal dialog: dimmed overlay + square panel. Closes on overlay
  * click, the × button, or Escape. Used for settings, confirmations, and the
@@ -30,6 +40,42 @@ export function Modal({
   if (openerRef.current === null && document.activeElement instanceof HTMLElement) {
     openerRef.current = document.activeElement;
   }
+
+  // A dialog can open on `pointerdown` — the on-screen keyboard types on
+  // touch-down, so the letter that finishes the puzzle raises the completion
+  // screen while the finger is still on the key. When that finger lifts, the
+  // browser synthesizes a click on whatever is now under it: the overlay
+  // (closing the dialog at once) or one of its buttons. That one click is
+  // owed to the press that predates the dialog, so it is swallowed. The debt
+  // lapses on pointercancel (no click follows) and shortly after pointerup
+  // (the click, if any, follows at once), so it can't eat a real tap later.
+  const ghostClick = useRef(pointersDown.size > 0);
+  useEffect(() => {
+    if (!ghostClick.current) return;
+    let timer = 0;
+    const clear = () => {
+      ghostClick.current = false;
+    };
+    const up = () => {
+      if (pointersDown.size > 0) return; // another finger is still down
+      window.clearTimeout(timer);
+      timer = window.setTimeout(clear, 400);
+    };
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+  }, []);
+  const swallowGhostClick = (e: MouseEvent) => {
+    // detail 0 is keyboard / assistive-tech activation, never a ghost.
+    if (!ghostClick.current || e.detail === 0) return;
+    ghostClick.current = false;
+    e.stopPropagation();
+    e.preventDefault();
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -86,7 +132,7 @@ export function Modal({
   }, []);
 
   return (
-    <div className="overlay" onClick={onClose}>
+    <div className="overlay" onClickCapture={swallowGhostClick} onClick={onClose}>
       {/* The wrapper (not the panel) is the dialog, so the close button —
           floated outside the panel — still lives inside the aria-modal
           boundary for screen readers. */}
