@@ -51,6 +51,13 @@ export function BuilderHelp({ tool, mobile }: { tool: BuilderTool; mobile: boole
               Write the selected word's clue in the bar above the keyboard.{" "}
               <strong>+ Link</strong> ties it to another clue ("See 5-Down").
             </li>
+          ) : null}
+          {mobile ? (
+            <li>
+              Press and hold a square to select several: keep holding and drag for a
+              block, or lift to add that square (or drop it, if it was selected). Tap
+              any square to go back to one.
+            </li>
           ) : (
             <li>
               Write clues in the list beside the grid; Tab moves to the next word. The

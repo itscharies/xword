@@ -1,7 +1,12 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Builder } from "../hooks/useBuilder.ts";
 
 const keyOf = (r: number, c: number) => `${r},${c}`;
+
+/** How long a finger rests on a square before it starts a multi-select. */
+const LONG_PRESS_MS = 350;
+/** Movement (px) that makes a resting finger a swipe, not a press. */
+const PRESS_SLOP = 10;
 
 interface Rect {
   left: number;
@@ -15,7 +20,9 @@ interface Rect {
  * clickable so they can be toggled back). Paint mode click/drag-paints with
  * the current brush (black squares, circles, shading, bars) with a crosshair
  * cursor; fill mode selects cells — click, shift-click
- * to multi-select, or drag a marquee (shift-drag extends). Reuses the solver's
+ * to multi-select, or drag a marquee (shift-drag extends). With a finger, a
+ * tap selects and a long press starts the multi-select: hold, then drag for a
+ * block, or lift to add (or remove) that one square. Reuses the solver's
  * `.grid`/`.cell` classes.
  */
 export function BuilderGrid({ b }: { b: Builder }) {
@@ -42,6 +49,30 @@ export function BuilderGrid({ b }: { b: Builder }) {
   const previewRef = useRef<Set<string> | null>(null);
   const [preview, setPreview] = useState<Set<string> | null>(null);
   const [rect, setRect] = useState<Rect | null>(null);
+  // Touch, fill mode: the pending long press (its timer and where the finger
+  // came down), which becomes a marquee when it fires.
+  const pressTimer = useRef<number | null>(null);
+  const pressAt = useRef<{ x: number; y: number } | null>(null);
+  const clearPress = () => {
+    if (pressTimer.current !== null) window.clearTimeout(pressTimer.current);
+    pressTimer.current = null;
+    pressAt.current = null;
+  };
+  useEffect(() => clearPress, []);
+
+  // While a stroke or marquee is under way the finger belongs to it. iOS
+  // doesn't reliably leave the page still on touch-action alone, so the
+  // scroll is also refused here — which takes a non-passive listener, and
+  // React's onTouchMove is passive.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const hold = (e: TouchEvent) => {
+      if ((painting.current || dragging.current) && e.cancelable) e.preventDefault();
+    };
+    el.addEventListener("touchmove", hold, { passive: false });
+    return () => el.removeEventListener("touchmove", hold);
+  }, []);
 
   const cellsBetween = (
     a: { r: number; c: number },
@@ -99,18 +130,38 @@ export function BuilderGrid({ b }: { b: Builder }) {
       b.paint(r, c, paintBlack.current);
       return;
     }
-    // Fill: start a possible marquee; resolve to click vs drag on release.
-    dragging.current = true;
     moved.current = false;
     start.current = { r, c };
+    previewRef.current = null;
+    setPreview(null);
+    setRect(null);
+    if (e.pointerType === "touch") {
+      // A finger: a tap unless it rests long enough to start a multi-select,
+      // which then builds on the selection — the way shift does for a mouse.
+      clearPress();
+      dragging.current = false;
+      dragOp.current = b.selected.has(keyOf(r, c)) ? "remove" : "add";
+      pressAt.current = { x: e.clientX, y: e.clientY };
+      pressTimer.current = window.setTimeout(() => {
+        pressTimer.current = null;
+        if (!start.current) return;
+        dragging.current = true;
+        const set = new Set<string>();
+        if (!grid[r][c].black) set.add(keyOf(r, c));
+        previewRef.current = set;
+        setPreview(set);
+        setRect(rectBetween(start.current, start.current));
+        navigator.vibrate?.(10);
+      }, LONG_PRESS_MS);
+      return;
+    }
+    // Mouse: start a possible marquee; resolve to click vs drag on release.
+    dragging.current = true;
     dragOp.current = !e.shiftKey
       ? "replace"
       : b.selected.has(keyOf(r, c))
         ? "remove"
         : "add";
-    previewRef.current = null;
-    setPreview(null);
-    setRect(null);
   };
 
   // Drags track the pointer by hit-testing its coordinates on each move, not
@@ -127,6 +178,16 @@ export function BuilderGrid({ b }: { b: Builder }) {
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
+    // A finger that wanders before the long press fires was a swipe.
+    if (pressTimer.current !== null && pressAt.current) {
+      const far =
+        Math.hypot(e.clientX - pressAt.current.x, e.clientY - pressAt.current.y) > PRESS_SLOP;
+      if (far) {
+        clearPress();
+        start.current = null;
+      }
+      return;
+    }
     if (mode === "paint" ? !painting.current : !dragging.current) return;
     const p = cellAt(e);
     if (!p || (lastCell.current?.r === p.r && lastCell.current?.c === p.c))
@@ -162,9 +223,17 @@ export function BuilderGrid({ b }: { b: Builder }) {
       painting.current = false;
       return;
     }
+    if (pressTimer.current !== null && start.current) {
+      // Lifted before the long press fired: a tap.
+      clearPress();
+      b.selectCell(start.current.r, start.current.c);
+      start.current = null;
+      return;
+    }
     if (!dragging.current || !start.current) return;
     dragging.current = false;
-    if (moved.current && previewRef.current) {
+    // A long press commits what it shows even if the finger never moved.
+    if (previewRef.current && (moved.current || e.pointerType === "touch")) {
       const cells = [...previewRef.current].map((k) => {
         const [r, c] = k.split(",").map(Number);
         return { row: r, col: c };
@@ -183,6 +252,7 @@ export function BuilderGrid({ b }: { b: Builder }) {
   // touch — only paint mode sets touch-action: none). Abort outright: the
   // start of a page scroll must not count as a tap on its starting cell.
   const cancelDrag = () => {
+    clearPress();
     lastCell.current = null;
     painting.current = false;
     dragging.current = false;
@@ -223,6 +293,8 @@ export function BuilderGrid({ b }: { b: Builder }) {
       onPointerUp={endDrag}
       onPointerLeave={endDrag}
       onPointerCancel={cancelDrag}
+      // A long press is ours, not the browser's menu.
+      onContextMenu={(e) => e.preventDefault()}
     >
       {grid.map((row, r) =>
         row.map((cell, c) => {

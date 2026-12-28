@@ -3198,7 +3198,6 @@ html.sc-locked {
 button.builder-strip-wand { padding: 4px 7px; }
 span.builder-strip-wand { color: var(--muted); padding: 0 2px; }
 .builder-strip .autofill-msg { flex: none; min-width: 0; white-space: nowrap; }
-.builder-strip .autofill-accept { background: var(--accent); color: #000; }
 .builder-strip .autofill-pager { flex: none; gap: 4px; }
 .builder-strip .autofill-pager button { padding: 6px 5px; }
 .builder-strip-msg { font-size: 13px; line-height: 32px; color: var(--muted); }
@@ -3224,6 +3223,8 @@ span.builder-strip-wand { color: var(--muted); padding: 0 2px; }
    used to toggle squares). Scroll the page from outside the grid; fill mode
    keeps the default so it scrolls normally. */
 .builder-grid.paint-mode { touch-action: none; }
+/* A long press starts a multi-select — not the iOS callout or a text selection. */
+.builder-grid { -webkit-touch-callout: none; -webkit-user-select: none; }
 
 /* Multi-selected cells (shift-click / marquee) — an accent tint over the cell. */
 .builder-grid .cell.selected {
@@ -3382,7 +3383,7 @@ span.builder-strip-wand { color: var(--muted); padding: 0 2px; }
   font-size: 13px;
   color: var(--muted);
 }
-/* The option pager: ‹ Option 3 of 12 › — arrows hugging the count. */
+/* The option pager: 3 of 12 ‹ › — the count, then the arrows that step it. */
 .autofill-pager { display: inline-flex; align-items: center; gap: 6px; flex: 1; }
 .autofill-pager .autofill-msg {
   flex: none;
@@ -3393,10 +3394,6 @@ span.builder-strip-wand { color: var(--muted); padding: 0 2px; }
 }
 .autofill-pager button { padding: 6px; }
 .autofill-pager svg { display: block; }
-.builder-autofill .autofill-accept {
-  background: var(--accent);
-  color: #000;
-}
 
 /* ---- builder fill suggestions ------------------------------------------- */
 .builder-suggest {
