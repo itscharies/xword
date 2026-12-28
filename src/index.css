@@ -3915,6 +3915,18 @@ html.sc-locked {
     align-items: center;
     gap: 10px 24px;
     flex-wrap: wrap;
+    flex: 1;
+  }
+  /* The title sits against the page's right edge, opposite the logo, with
+     its lines — and the solves panel that drops from them — flush right. */
+  .solver .title-block {
+    margin-left: auto;
+    text-align: right;
+  }
+  .solver .title-block .solves-panel {
+    left: auto;
+    right: 0;
+    text-align: left;
   }
 
   /* Each clue list is a card, headed the way the home page heads a paper:
