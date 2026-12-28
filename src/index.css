@@ -3049,7 +3049,9 @@ html.sc-locked {
 .builder-export { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .builder-export .btn { gap: 7px; }
 /* A row of six controls: a little tighter at the sides than a lone button. */
-.builder-controls .btn:not(.icon-btn) { padding-inline: 12px; }
+@media (min-width: 821px) {
+  .builder-controls .btn:not(.icon-btn) { padding-inline: 12px; }
+}
 
 /* The toolbar + grid + keyboard-bar group. Transparent here; on a phone it
    becomes the solver-style sticky, one-viewport-tall box (mobile block). */
