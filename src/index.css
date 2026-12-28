@@ -1118,6 +1118,11 @@ select.text-input.compact {
    smaller toolbar button stays geometrically centered. */
 .kb-key .rebus-icon { line-height: 0.95; text-align: center; }
 .kb-key svg { display: block; }
+/* The backspace icon is 22px, a shade taller than a letter's line box; pull
+   the overhang back so its key stays the height of the letter keys. Its
+   pointed left end carries less weight than the square right, so it sits
+   2px left of the key's centre to look centred. */
+.kb-key[data-key="backspace"] svg { margin-block: -1px; translate: -2px 0; }
 
 .menu {
   position: absolute;

@@ -292,9 +292,21 @@ export const ChevronDownIcon = () => (
 
 // Mobile keyboard's backspace key.
 export const BackspaceIcon = () => (
-  <svg {...base} strokeWidth={2}>
-    <path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7 6-7z" />
-    <path d="M13 10l5 5M18 10l-5 5" />
+  // Drawn to sit with the key letters beside it (.kb-face: Figtree 700 at
+  // 17px): mitred corners and square caps for their sharp edges, and a 2.3
+  // stroke at 22px, a touch under the letters' ~2.4px stem. The X sits in
+  // the square part (x 9–22), nudged half a unit left of its centre toward
+  // the point so it looks centred by eye.
+  <svg
+    {...base}
+    width={22}
+    height={22}
+    strokeWidth={2.3}
+    strokeLinecap="square"
+    strokeLinejoin="miter"
+  >
+    <path d="M9 5h13v14H9l-6-7z" />
+    <path d="M13 10l4 4M17 10l-4 4" />
   </svg>
 );
 
