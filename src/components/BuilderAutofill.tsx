@@ -47,8 +47,12 @@ export function AutofillStatus({ af }: { af: Builder["autofill"] }) {
 
       {!af.error && af.count > 0 && (
         <>
-          {/* Previous / next sit either side of the count they step. */}
+          {/* The count, then previous / next to step it. */}
           <span className="autofill-pager">
+            <span className="autofill-msg" aria-live="polite">
+              {af.index + 1} of {af.count}
+              {af.status === "running" && "…"}
+            </span>
             <button
               className="btn"
               onClick={() => af.cycle(-1)}
@@ -57,10 +61,6 @@ export function AutofillStatus({ af }: { af: Builder["autofill"] }) {
             >
               <ChevronLeftIcon />
             </button>
-            <span className="autofill-msg" aria-live="polite">
-              {af.index + 1} of {af.count}
-              {af.status === "running" && "…"}
-            </span>
             <button
               className="btn"
               onClick={() => af.cycle(1)}
@@ -79,7 +79,7 @@ export function AutofillStatus({ af }: { af: Builder["autofill"] }) {
             Accept word
           </button>
           <button
-            className="btn autofill-accept"
+            className="btn"
             onClick={() => af.accept("grid")}
             title="Write this whole fill into the grid"
           >
