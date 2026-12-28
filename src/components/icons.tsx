@@ -283,9 +283,10 @@ export const WandIcon = () => (
   </svg>
 );
 
-// Small disclosure caret on the Toolbar's reveal dropdown.
+// Disclosure caret on the Toolbar's dropdown buttons. 16px with a 3 stroke
+// draws a 2px line — the weight of the 20px icon at the button's other end.
 export const ChevronDownIcon = () => (
-  <svg {...base} width={12} height={12} strokeWidth={3}>
+  <svg {...base} width={16} height={16} strokeWidth={3}>
     <path d="M5 9l7 7 7-7" />
   </svg>
 );

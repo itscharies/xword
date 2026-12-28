@@ -1046,6 +1046,8 @@ select.text-input.compact {
    just the icon — see the .toolbar rules in the mobile media query. */
 .btn-icon { display: inline-flex; align-items: center; justify-content: center; }
 .btn-icon svg { display: block; }
+.btn-caret { display: inline-flex; align-items: center; }
+.btn-caret svg { display: block; }
 /* Chips are small buttons: every state below is shared, so the two can
    never drift. Chips keep only their own sizing (see .filter-chip). */
 @media (hover: hover) {

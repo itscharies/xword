@@ -118,7 +118,10 @@ export function Toolbar({
           disabled={xw.completed}
           title="Rebus: type multiple letters in one square"
         >
-          <RebusIcon />
+          <span className="btn-icon">
+            <RebusIcon />
+          </span>
+          <span className="btn-label">Rebus</span>
         </button>
       )}
       {!hideReset && (
