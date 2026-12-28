@@ -29,8 +29,8 @@ export interface SourceMeta {
   label: string;
   /** Publisher — drives the "Paper" filter. */
   paper: string;
-  /** Coarse kind — drives the "Type" filter: Crossword, Mini, or Cryptic. */
-  type: "Crossword" | "Mini" | "Cryptic";
+  /** Coarse kind — drives the "Type" filter: Crossword, Midi, Mini, or Cryptic. */
+  type: "Crossword" | "Midi" | "Mini" | "Cryptic";
 }
 
 export const SOURCES: Record<PuzzleSource, SourceMeta> = {
@@ -41,7 +41,7 @@ export const SOURCES: Record<PuzzleSource, SourceMeta> = {
     paper: "Seattle Times",
     type: "Crossword",
   },
-  "st-midi": { label: "Seattle Times Midi", paper: "Seattle Times", type: "Crossword" },
+  "st-midi": { label: "Seattle Times Midi", paper: "Seattle Times", type: "Midi" },
   "st-mini": { label: "Seattle Times Mini", paper: "Seattle Times", type: "Mini" },
   "gdn-quick": { label: "Guardian Quick", paper: "Guardian", type: "Crossword" },
   "gdn-cryptic": { label: "Guardian Cryptic", paper: "Guardian", type: "Cryptic" },
@@ -95,8 +95,9 @@ export const SOURCE_SHORT: Record<PuzzleSource, string> = {
 };
 
 /** Display + tie-break order when several puzzles share a date. The first
- * appearance of each `type` here also sets the Type filter order, so a Mini
- * source sits before the first Cryptic to land Mini between Crossword/Cryptic. */
+ * appearance of each `type` here also sets the Type filter order, so the Midi
+ * and a Mini source sit before the first Cryptic to give Crossword, Midi, Mini,
+ * Cryptic. */
 export const SOURCE_ORDER: PuzzleSource[] = [
   "nyt",
   "latimes",

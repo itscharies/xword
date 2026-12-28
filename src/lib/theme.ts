@@ -336,7 +336,7 @@ export interface Filters {
    *  "papers" so selections persisted before the community chips joined
    *  the row keep working. */
   papers: string[];
-  /** Same idea for lib/sources.ts's TYPES (Crossword/Mini/Cryptic). */
+  /** Same idea for lib/sources.ts's TYPES (Crossword/Midi/Mini/Cryptic). */
   types: string[];
   /** "Complete" / "In progress" / "Not started" — multi-select. */
   progress: string[];
