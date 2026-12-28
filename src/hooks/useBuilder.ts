@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MINI_MAX_SIZE, type Cell, type Direction, type Puzzle, type PuzzleType } from "../types.ts";
+import { sizeOfDims } from "../lib/sources.ts";
 import { numberGrid, readWord, slotCells, type WordStart } from "../lib/numbering.ts";
 import { appendRefs, refLabel, splitGeneratedRefs, stripRefs } from "../lib/clueRefs.ts";
 import { splitEnumeration } from "../lib/enumeration.ts";
@@ -7,6 +8,16 @@ import { loadWordSet } from "../lib/wordlist.ts";
 import { useAutofill } from "./useAutofill.ts";
 
 export type BuilderMode = "paint" | "fill";
+/** What a paint-mode tap or drag sets on the squares it crosses: black
+ *  squares, or one of the per-cell decorations. */
+export type Brush = "black" | "circled" | "shaded" | "barRight" | "barBottom";
+/** The toolbar's one tool picker: the two letter-entry tools (fill mode,
+ *  with or without rebus) plus every paint-mode brush. */
+export type BuilderTool = "fill" | "rebus" | Brush;
+/** Where a painted black square's partner lands. "rotational" is the
+ *  standard 180° turn; "diagonal" mirrors across the top-left to
+ *  bottom-right diagonal, so it only exists on a square grid. */
+export type Symmetry = "rotational" | "horizontal" | "vertical" | "diagonal" | "none";
 
 export interface Pos {
   row: number;
@@ -72,12 +83,10 @@ export function useBuilder() {
   const [width, setWidthState] = useState(DEFAULT_SIZE);
   const [height, setHeightState] = useState(DEFAULT_SIZE);
   const [linked, setLinked] = useState(true);
-  const [symmetry, setSymmetry] = useState(true);
-  // The puzzle's style: Mini / Regular / Cryptic. `null` means the author
-  // hasn't picked one, and the control tracks the grid size instead (small
-  // grids read as minis) — matching how the feed categorises puzzles that
-  // never chose. Clicking a style pins it.
-  const [styleChoice, setStyleChoice] = useState<PuzzleType | null>(null);
+  const [symmetry, setSymmetryState] = useState<Symmetry>("rotational");
+  // The puzzle's type: a plain crossword or a cryptic. Size isn't a choice —
+  // it follows the grid's dimensions (see `puzzleType` / `size` below).
+  const [cryptic, setCryptic] = useState(false);
   // Set a "(3,4)" length enumeration on each clue on export (cryptic style).
   const [autoEnumerate, setAutoEnumerate] = useState(false);
 
@@ -87,6 +96,7 @@ export function useBuilder() {
   const [active, setActiveState] = useState<Pos>({ row: 0, col: 0 });
   const [direction, setDirectionState] = useState<Direction>("across");
   const [mode, setModeState] = useState<BuilderMode>("paint");
+  const [brush, setBrushState] = useState<Brush>("black");
   const [rebus, setRebusState] = useState(false);
   // Multi-select cells (shift-click / marquee). Group typing & delete apply to
   // every cell in here; empty means normal single-cell editing.
@@ -106,6 +116,7 @@ export function useBuilder() {
   const activeRef = useRef(active);
   const directionRef = useRef(direction);
   const modeRef = useRef(mode);
+  const brushRef = useRef(brush);
   const rebusRef = useRef(rebus);
   const symmetryRef = useRef(symmetry);
   const selectedRef = useRef(selected);
@@ -138,25 +149,42 @@ export function useBuilder() {
   const clearSelection = () => {
     if (selectedRef.current.size) setSelected(new Set());
   };
-  const toggleSymmetry = useCallback(() => {
-    symmetryRef.current = !symmetryRef.current;
-    setSymmetry(symmetryRef.current);
+  const setSymmetry = useCallback((s: Symmetry) => {
+    symmetryRef.current = s;
+    setSymmetryState(s);
   }, []);
-  // What actually gets published: the pinned choice, or the size default.
-  // Auto never yields cryptic — that's always a deliberate pick.
-  const puzzleType: PuzzleType =
-    styleChoice ?? (Math.max(width, height) <= MINI_MAX_SIZE ? "mini" : "regular");
-  const cryptic = puzzleType === "cryptic";
-  const puzzleTypeRef = useRef(puzzleType);
-  puzzleTypeRef.current = puzzleType;
+  // The toolbar's tool picker is a view over mode + rebus + brush, so the
+  // on-screen keyboard's own rebus key stays in step with it.
+  const tool: BuilderTool = mode === "fill" ? (rebus ? "rebus" : "fill") : brush;
+  const setTool = useCallback((t: BuilderTool) => {
+    if (t === "fill" || t === "rebus") {
+      setMode("fill");
+      setRebus(t === "rebus");
+    } else {
+      brushRef.current = t;
+      setBrushState(t);
+      setMode("paint");
+    }
+  }, []);
+  // The stored PuzzleType keeps its three values (the feed query's SQL twin
+  // reads them): cryptic when chosen, otherwise mini or regular by size.
+  const puzzleType: PuzzleType = cryptic
+    ? "cryptic"
+    : Math.max(width, height) <= MINI_MAX_SIZE
+      ? "mini"
+      : "regular";
+  /** Mini / Midi / Large / Extra Large — the feed's Size filter bucket. */
+  const size = sizeOfDims(width, height);
 
   // Switching to cryptic turns clue enumerations on (and leaving it turns
   // them off) as a sensible preset; the lengths toggle can still be set on
-  // its own, and mini<->regular moves leave it alone.
-  const setStyle = useCallback((t: PuzzleType) => {
-    const wasCryptic = puzzleTypeRef.current === "cryptic";
-    if ((t === "cryptic") !== wasCryptic) setAutoEnumerate(t === "cryptic");
-    setStyleChoice(t);
+  // its own.
+  const crypticRef = useRef(cryptic);
+  crypticRef.current = cryptic;
+  const setKind = useCallback((k: "crossword" | "cryptic") => {
+    const next = k === "cryptic";
+    if (next !== crypticRef.current) setAutoEnumerate(next);
+    setCryptic(next);
   }, []);
   const toggleAutoEnumerate = useCallback(() => setAutoEnumerate((v) => !v), []);
 
@@ -296,17 +324,6 @@ export function useBuilder() {
     setGrid,
   });
 
-  // Decoration flags of the active cell — drives the toggle buttons' on state.
-  const activeProps = useMemo(() => {
-    const cell = numbered[active.row]?.[active.col];
-    return {
-      circled: !!cell?.circled,
-      shaded: !!cell?.shaded,
-      barRight: !!cell?.barRight,
-      barBottom: !!cell?.barBottom,
-    };
-  }, [numbered, active]);
-
   const highlighted = useMemo<Set<string>>(() => {
     const set = new Set<string>();
     if (rebus || mode === "paint") return set;
@@ -376,17 +393,27 @@ export function useBuilder() {
 
   // ---- paint mode ---------------------------------------------------------
 
-  const mirror = (r: number, c: number): Pos => ({
-    row: gridRef.current.length - 1 - r,
-    col: gridRef.current[0].length - 1 - c,
-  });
+  /** The square a black square at (r, c) is paired with under the current
+   *  symmetry, or null when there's none (asymmetric, or it pairs with
+   *  itself / falls off a non-square grid). */
+  const mirror = (r: number, c: number): Pos | null => {
+    const h = gridRef.current.length;
+    const w = gridRef.current[0].length;
+    const sym = symmetryRef.current;
+    const m =
+      sym === "rotational" ? { row: h - 1 - r, col: w - 1 - c }
+      : sym === "horizontal" ? { row: r, col: w - 1 - c }
+      : sym === "vertical" ? { row: h - 1 - r, col: c }
+      : sym === "diagonal" ? { row: c, col: r }
+      : null;
+    if (!m || (m.row === r && m.col === c) || m.row >= h || m.col >= w) return null;
+    return m;
+  };
 
   const setBlack = useCallback((r: number, c: number, black: boolean) => {
     const targets: Pos[] = [{ row: r, col: c }];
-    if (symmetryRef.current) {
-      const m = mirror(r, c);
-      if (m.row !== r || m.col !== c) targets.push(m);
-    }
+    const m = mirror(r, c);
+    if (m) targets.push(m);
     mutate(targets, (cell) => {
       if (black) {
         cell.black = true;
@@ -402,9 +429,30 @@ export function useBuilder() {
     });
   }, []);
 
-  const paintCell = useCallback(
-    (r: number, c: number) => setBlack(r, c, !gridRef.current[r][c].black),
+  /** Paint-mode stroke with the current brush: black squares (mirrored by
+   *  the symmetry setting) or a decoration, which black squares can't carry. */
+  const paint = useCallback(
+    (r: number, c: number, on: boolean) => {
+      const prop = brushRef.current;
+      if (prop === "black") return setBlack(r, c, on);
+      mutate([{ row: r, col: c }], (cell) => {
+        if (cell.black) return;
+        if (on) cell[prop] = true;
+        else delete cell[prop];
+      });
+    },
     [setBlack],
+  );
+  /** Whether the current brush is already down on (r, c) — a stroke starting
+   *  there erases instead. */
+  const isPainted = useCallback(
+    (r: number, c: number) => !!gridRef.current[r]?.[c]?.[brushRef.current],
+    [],
+  );
+
+  const paintCell = useCallback(
+    (r: number, c: number) => paint(r, c, !isPainted(r, c)),
+    [paint, isPainted],
   );
 
   // ---- navigation (fill mode) ---------------------------------------------
@@ -662,27 +710,6 @@ export function useBuilder() {
     [slotThrough],
   );
 
-  // ---- per-cell decorations -----------------------------------------------
-
-  const toggleProp = useCallback(
-    (prop: "circled" | "shaded" | "barRight" | "barBottom") => {
-      // Target the whole selection if there is one, else the active cell.
-      const targets = (
-        selectedRef.current.size > 0
-          ? selectedCells()
-          : [activeRef.current]
-      ).filter((p) => isOpen(p.row, p.col));
-      if (!targets.length) return;
-      // Toggle as a group: turn on unless every target already has it.
-      const anyOff = targets.some((p) => !gridRef.current[p.row][p.col][prop]);
-      mutate(targets, (cell) => {
-        if (anyOff) cell[prop] = true;
-        else delete cell[prop];
-      });
-    },
-    [isOpen],
-  );
-
   // ---- size ---------------------------------------------------------------
 
   const applySize = useCallback((w: number, h: number) => {
@@ -691,6 +718,8 @@ export function useBuilder() {
     setWidthState(cw);
     setHeightState(ch);
     setGrid(makeGrid(cw, ch, gridRef.current));
+    // A diagonal mirror needs a square grid; fall back to the standard.
+    if (cw !== ch && symmetryRef.current === "diagonal") setSymmetry("rotational");
     const a = activeRef.current;
     if (a.row >= ch || a.col >= cw) setActive({ row: 0, col: 0 });
   }, []);
@@ -881,6 +910,19 @@ export function useBuilder() {
     title, author, editor, date,
   ]);
 
+  // The name a new puzzle's Author field starts with (the signed-in user's),
+  // filled in when it arrives if the field is still blank, and again by
+  // clearDraft. Not an edit, so it doesn't count as unsaved work.
+  const defaultAuthorRef = useRef("");
+  const setDefaultAuthor = useCallback((name: string) => {
+    defaultAuthorRef.current = name;
+    setAuthor((cur) => {
+      if (cur || !name) return cur;
+      skipDirtyRef.current = true;
+      return name;
+    });
+  }, []);
+
   /** The current state is safe on the server (draft saved / published). */
   const markClean = useCallback(() => setDirty(false), []);
 
@@ -891,20 +933,19 @@ export function useBuilder() {
     setWidthState(DEFAULT_SIZE);
     setHeightState(DEFAULT_SIZE);
     setLinked(true);
-    symmetryRef.current = true;
-    setSymmetry(true);
-    setStyleChoice(null);
+    setSymmetry("rotational");
+    setCryptic(false);
     setAutoEnumerate(false);
     setGrid(makeGrid(DEFAULT_SIZE, DEFAULT_SIZE));
     setActive({ row: 0, col: 0 });
     setDirection("across");
-    setMode("paint");
+    setTool("black");
     setRebus(false);
     setSelected(new Set());
     setClueText(new Map());
     setLinks(new Map());
     setTitle("Untitled");
-    setAuthor("");
+    setAuthor(defaultAuthorRef.current);
     setEditor("");
     setDate("");
     setDirty(false);
@@ -922,11 +963,10 @@ export function useBuilder() {
     setGrid(puzzle.grid.map((row) => row.map((c) => ({ ...c }))));
     setActive({ row: 0, col: 0 });
     setDirection("across");
-    setMode("fill");
-    // Explicit type (or the older cryptic flag) pins the style; anything
-    // saved before either existed stays on the size-derived default, which
-    // is also how the feed will categorise it.
-    setStyleChoice(puzzle.type ?? (puzzle.cryptic ? "cryptic" : null));
+    setTool("fill");
+    // The explicit type wins; puzzles saved before it existed fall back to
+    // the older cryptic flag. Mini vs regular is re-derived from the size.
+    setCryptic(puzzle.type ? puzzle.type === "cryptic" : !!puzzle.cryptic);
 
     // Rebuild clue text and structured links together. buildPuzzle writes
     // links twice — baked into the clue text for solvers, and structurally
@@ -990,13 +1030,14 @@ export function useBuilder() {
     linked,
     symmetry,
     puzzleType,
+    size,
     autoEnumerate,
     setSize,
     setWidth,
     setHeight,
     toggleLink,
-    toggleSymmetry,
-    setStyle,
+    setSymmetry,
+    setKind,
     toggleAutoEnumerate,
     clearDraft,
     // Unsaved-changes tracking (nothing persists locally).
@@ -1007,13 +1048,13 @@ export function useBuilder() {
     active,
     direction,
     mode,
+    tool,
     rebus,
     highlighted,
     linkedCells,
     selected,
     activeSlot,
     activePattern,
-    activeProps,
     unknownCells,
     shortSlotCells,
     autofill,
@@ -1030,24 +1071,24 @@ export function useBuilder() {
     date,
     setTitle,
     setAuthor,
+    setDefaultAuthor,
     setEditor,
     setDate,
     // derived helpers
     slotAt,
     // actions
-    setMode,
+    setTool,
     selectCell,
     selectCells,
     collapseSelection,
-    paintCell,
-    setBlack,
+    paint,
+    isPainted,
     selectSlot,
     toggleDirection,
     toggleRebus,
     typeLetter,
     backspace,
     deleteCell,
-    toggleProp,
     setClue,
     fillSlot,
     linkClue,

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Story, StoryDefault } from "@ladle/react";
-import { SettingsIcon } from "../components/icons.tsx";
+import { CaretIcon, CircleIcon, SettingsIcon, SquareIcon } from "../components/icons.tsx";
+import { Select } from "../components/Select.tsx";
 import { Note } from "./helpers.tsx";
 
 /** The class-styled controls (.btn, .filter-chip, .seg, .text-input) — as
@@ -102,6 +103,52 @@ export const SegmentedControl: Story = () => {
           {o}
         </button>
       ))}
+    </div>
+  );
+};
+
+export const Dropdown: Story = () => {
+  const [tool, setTool] = useState("paint");
+  const [type, setType] = useState("crossword");
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 24, minHeight: 260 }}>
+      <Note>
+        Select — a button that opens a .menu listbox. For choices that carry
+        icons, or that sit where a focused form field would swallow typing
+        (the builder toolbar). Plain option lists inside forms can stay a
+        native select.text-input.
+      </Note>
+      <Row label="With icons">
+        <Select
+          label="Tool"
+          value={tool}
+          onChange={setTool}
+          options={[
+            { value: "paint", label: "Paint", icon: <SquareIcon /> },
+            { value: "fill", label: "Fill", icon: <CaretIcon /> },
+            { value: "circle", label: "Circle", icon: <CircleIcon /> },
+            { value: "off", label: "Unavailable", disabled: true },
+          ]}
+        />
+      </Row>
+      <Row label="Text only · disabled">
+        <Select
+          label="Type"
+          value={type}
+          onChange={setType}
+          options={[
+            { value: "crossword", label: "Crossword" },
+            { value: "cryptic", label: "Cryptic" },
+          ]}
+        />
+        <Select
+          label="Type"
+          value="crossword"
+          onChange={() => {}}
+          disabled
+          options={[{ value: "crossword", label: "Crossword" }]}
+        />
+      </Row>
     </div>
   );
 };

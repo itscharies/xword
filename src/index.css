@@ -1154,6 +1154,39 @@ select.text-input.compact {
 }
 .menu button.active { background: var(--accent-2); color: #000; }
 
+/* Select (Select.tsx): a .btn trigger showing the current option, with a
+   .menu listbox hung off it. */
+.select {
+  position: relative;
+  display: inline-flex;
+  /* Sits inside all-caps field labels (.builder-field) — don't inherit. */
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--fg);
+}
+.select-trigger { width: 100%; gap: 8px; justify-content: flex-start; }
+.select-trigger .btn-caret { margin-left: auto; }
+.select-value { white-space: nowrap; }
+/* One icon column, whatever each glyph's own width (the rebus one is text). */
+.select .btn-icon { width: 20px; flex: none; }
+.select-menu { min-width: 100%; }
+.select-menu.up { top: auto; bottom: calc(100% + 8px); }
+.select-menu.right { left: auto; right: 0; }
+.select-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--fg);
+}
+.select-menu button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: transparent;
+  color: var(--fg);
+}
+.select-check { display: inline-flex; margin-left: auto; padding-left: 12px; }
+.select-check svg { display: block; width: 16px; height: 16px; }
+
 /* ---- main grid + clues -------------------------------------------------- */
 
 .main {
@@ -2997,7 +3030,6 @@ html.sc-locked {
   gap: 12px;
 }
 .builder-group { display: flex; align-items: flex-end; gap: 8px; }
-.builder-decor { flex-wrap: wrap; }
 
 .builder-field {
   display: flex;
@@ -3010,45 +3042,175 @@ html.sc-locked {
   letter-spacing: 0.5px;
 }
 .builder-field input[type="number"] { width: 64px; }
+/* A field label with an info tip beside it. */
+.builder-field-head { display: flex; align-items: center; gap: 6px; }
 
-/* Match the rebus glyph button to the height of the other control buttons
-   (its solver-toolbar padding is shorter, which read as "shorted" here). */
-.builder-controls .rebus-btn { display: inline-flex; padding: 9px 16px; }
+/* Save / publish, pushed to the toolbar's far end. */
+.builder-export { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.builder-export .btn { gap: 7px; }
+/* A row of six controls: a little tighter at the sides than a lone button. */
+.builder-controls .btn:not(.icon-btn) { padding-inline: 12px; }
 
-.builder-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-  border-top: 2px solid var(--line);
-  padding-top: 14px;
+/* The toolbar + grid + keyboard-bar group. Transparent here; on a phone it
+   becomes the solver-style sticky, one-viewport-tall box (mobile block). */
+.builder-body { display: contents; }
+
+/* Puzzle details dialog: a two-column form. */
+.builder-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px 12px;
+  align-items: end;
+  text-align: left;
 }
-.builder-export { margin-left: auto; display: flex; gap: 10px; }
+.builder-details .wide { grid-column: 1 / -1; }
+.builder-details .builder-field { min-width: 0; }
+.builder-details .text-input,
+.builder-details .select { width: 100%; }
+.builder-details .builder-group .builder-field { flex: 1; }
+.builder-details .builder-field > .btn { align-self: flex-start; }
+.builder-details-done { margin-top: 20px; width: 100%; }
 
-/* Puzzle-level settings (style, clue lengths) with an info affordance. */
-.builder-settings { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-.builder-setting { display: flex; align-items: center; gap: 8px; }
-.builder-field-label {
-  font-size: 12px;
+/* A value the builder works out itself (the size class) — field-sized so it
+   lines up with its neighbours, but borderless-quiet so it doesn't read as
+   something to type into. */
+.builder-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 9px 12px;
+  border: var(--bw) dashed var(--line);
+  font-size: 14px;
   font-weight: 600;
-  color: var(--muted);
+  line-height: 20px;
+  color: var(--fg);
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+.builder-readout span { color: var(--muted); font-weight: 400; }
+
+/* The info mark beside a field label: the app's circled-i icon, small. */
+.builder-info { display: inline-flex; color: var(--muted); }
+.builder-info svg { display: block; width: 15px; height: 15px; }
+/* Focus lands on the Tip trigger wrapping the info mark, not the mark itself. */
+.builder-info:hover,
+.tip-trigger:focus-visible .builder-info { color: var(--fg); }
+/* In the details dialog a tip's panel is laid out against its whole field,
+   not the tiny mark: exactly the field's width, sitting just above it, so
+   it can't poke out of the dialog and make it scroll. */
+.builder-details .builder-field { position: relative; }
+.builder-details .tip { position: static; }
+.builder-details .tip-panel {
+  left: 0;
+  right: 0;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* The active word's clue, above the on-screen keyboard (mobile fill mode).
+   Dressed like the solver's clue banner — accent face, black number tab —
+   so it reads as the clue, not as another row of keys. */
+.builder-bar-clue {
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--line);
+  box-shadow: 3px 3px 0 var(--shadow-col);
+  background: var(--surface);
+}
+.builder-bar-clue-row { display: flex; align-items: stretch; background: var(--accent-2); }
+/* The number tab doubles as the across/down switch. */
+.builder-bar-num {
+  flex: none;
+  min-width: 48px;
+  padding: 0 10px;
+  border: 0;
+  background: #000;
+  color: var(--accent-2);
+  font-size: 15px;
+  font-weight: 800;
+}
+.builder-bar-clue input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #000;
+  padding: 9px 12px;
+  font: inherit;
+  font-size: 16px; /* under 16px iOS zooms the page on focus */
+  font-weight: 600;
+  line-height: 20px;
+}
+.builder-bar-clue input::placeholder { color: rgba(0, 0, 0, 0.5); }
+.builder-bar-clue input:focus-visible { outline: none; box-shadow: inset 0 0 0 2px #000; }
+.builder-bar-clue .clue-links { padding: 5px 8px; border-top: 2px solid var(--line); }
+/* Opens the link editor row; a quiet tab at the clue field's far end. */
+.builder-bar-link {
+  flex: none;
+  border: 0;
+  border-left: 2px solid var(--line);
+  background: transparent;
+  color: #000;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
-.builder-info {
-  display: inline-flex;
+
+/* Word suggestions as the keyboard bar's top row: one line, scrolled
+   sideways, running out to both screen edges. */
+.builder-strip {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border: 2px solid var(--line);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--muted);
+  gap: 6px;
+  margin: 0 -14px;
+  padding: 0 14px 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
 }
-/* Focus lands on the Tip trigger wrapping the ⓘ, not the ⓘ itself. */
-.builder-info:hover,
-.tip-trigger:focus-visible .builder-info { background: var(--surface-2); color: var(--fg); }
+.builder-strip::-webkit-scrollbar { display: none; }
+.builder-strip > * { flex: none; }
+.builder-strip button {
+  background: var(--surface);
+  color: var(--fg);
+  border: 2px solid var(--line);
+  box-shadow: 3px 3px 0 var(--shadow-col);
+  padding: 4px 10px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  letter-spacing: 0.5px;
+}
+.builder-strip button:active { background: var(--accent); color: #000; }
+.builder-strip button:disabled { opacity: 0.45; }
+/* The autofill wand heading the row: an icon button while the words show,
+   a plain marker once autofill has taken the row over. */
+.builder-strip-wand { display: inline-flex; align-items: center; }
+.builder-strip-wand svg { display: block; width: 20px; height: 20px; }
+button.builder-strip-wand { padding: 4px 7px; }
+span.builder-strip-wand { color: var(--muted); padding: 0 2px; }
+.builder-strip .autofill-msg { flex: none; min-width: 0; white-space: nowrap; }
+.builder-strip .autofill-accept { background: var(--accent); color: #000; }
+.builder-strip .autofill-pager { flex: none; gap: 4px; }
+.builder-strip .autofill-pager button { padding: 6px 5px; }
+.builder-strip-msg { font-size: 13px; line-height: 32px; color: var(--muted); }
+/* Editor help (BuilderHelp): sections of bullet points, the tool in use
+   first and tagged. */
+.builder-help h3 { display: flex; align-items: center; gap: 8px; }
+.builder-help-now {
+  padding: 1px 6px;
+  background: var(--accent-2);
+  color: #000;
+  font-size: 10px;
+  letter-spacing: 0.5px;
+}
+.howto .howto-dim a { color: inherit; text-decoration: underline; }
 
 /* Builder grid: anchor the marquee overlay; crosshair cursor while painting. */
 .builder-grid { position: relative; }
@@ -3218,6 +3380,17 @@ html.sc-locked {
   font-size: 13px;
   color: var(--muted);
 }
+/* The option pager: ‹ Option 3 of 12 › — arrows hugging the count. */
+.autofill-pager { display: inline-flex; align-items: center; gap: 6px; flex: 1; }
+.autofill-pager .autofill-msg {
+  flex: none;
+  min-width: 0;
+  white-space: nowrap;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.autofill-pager button { padding: 6px; }
+.autofill-pager svg { display: block; }
 .builder-autofill .autofill-accept {
   background: var(--accent);
   color: #000;
@@ -3285,14 +3458,6 @@ html.sc-locked {
   background: var(--accent);
   color: #000;
 }
-.builder-suggest-attr {
-  margin: 0;
-  padding: 7px 10px;
-  border-top: 2px solid var(--line);
-  font-size: 11px;
-  color: var(--muted);
-}
-.builder-suggest-attr a { color: inherit; text-decoration: underline; }
 
 /* Hover-to-define popover (fixed to the viewport at the chip's position). */
 .def-popover {
@@ -3354,8 +3519,120 @@ html.sc-locked {
   /* Full clue lists are redundant on mobile — the banner + keyboard suffice.
      The builder's clue editor stays (single column): it's how you write clues. */
   .clues { display: none; }
-  .builder-clues { display: grid; grid-template-columns: 1fr; }
-  .builder-controls { gap: 8px; }
+
+  /* Builder toolbar: one compact row pinned to the top, mirroring the
+     solver's .actionbar — the tool can be switched with the grid scrolled
+     into place. Labels drop off (each control carries an aria-label) and
+     the symmetry picker shrinks to its icon; its menu still names them. */
+  .builder-controls {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    align-items: center;
+    gap: 8px;
+    margin: 0 -14px;
+    padding: 8px 14px;
+    background: var(--bg);
+    border-bottom: 2px solid var(--line);
+  }
+  .builder-controls .builder-field > span { display: none; }
+  /* Every control in the row is the same 34px box with the same 2px
+     border — fields, the square-lock button, and the dropdowns. */
+  .builder-controls .text-input,
+  .builder-controls .select-trigger { padding-block: 5px; border-width: 2px; }
+  .builder-controls .select-trigger { padding-inline: 10px; gap: 6px; min-height: 34px; }
+  .builder-controls .btn {
+    border-width: 2px;
+    box-shadow: 3px 3px 0 var(--shadow-col);
+  }
+  /* Icons step down with the smaller controls, here and in their menus. */
+  .builder .select svg,
+  .builder-controls .btn svg { width: 16px; height: 16px; }
+  .builder .select .btn-icon { width: 16px; }
+  .builder .select .btn-caret svg { width: 12px; height: 12px; }
+  .builder .select .rebus-icon { font-size: 9px; letter-spacing: 1px; }
+  .builder .select-menu button { padding: 9px 14px; gap: 8px; }
+  .builder-tool { flex: 1 1 110px; min-width: 0; }
+  .builder-tool .select { width: 100%; }
+  .builder-symmetry .select-value { display: none; }
+
+  /* Save / publish collapse to square icon buttons, as the solver's
+     toolbar does; a status message takes its own line under the row. */
+  .builder-export { gap: 8px; justify-content: flex-end; }
+  .builder-export .btn { width: 34px; height: 34px; padding: 0; }
+  .builder-export .btn-label { display: none; }
+  /* With four buttons beside it the tool picker gives up its slack first;
+     a status message ("Draft saved.") hangs under the bar as a small tag
+     rather than taking a place in the row. */
+  .builder-export { flex: none; flex-wrap: nowrap; gap: 6px; }
+  .builder-controls { gap: 6px; }
+  /* Five buttons leave the pickers little room: symmetry drops its chevron
+     (it's icon-only here already) and the tool's label can clip. */
+  .builder-symmetry .btn-caret { display: none; }
+  /* …which makes it an icon button: the same square as the ones beside it. */
+  .builder-controls .builder-symmetry .select-trigger {
+    width: 34px;
+    padding-inline: 0;
+    justify-content: center;
+  }
+  .builder-tool .select-value { overflow: hidden; text-overflow: ellipsis; }
+  .builder-export .savedata-status {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 14px;
+    padding: 3px 8px;
+    background: var(--surface);
+    border: 2px solid var(--line);
+    color: var(--fg);
+  }
+  .builder-controls { flex-wrap: wrap; }
+  .builder-tool { flex: 1 1 80px; }
+
+  /* 16px keeps iOS from zooming the page in when a field takes focus. */
+  .builder .text-input,
+  .builder-details .text-input { font-size: 16px; }
+
+  /* The solver's layout (see .solve-body below): toolbar, grid and keyboard
+     bar are one viewport-tall sticky box. The header scrolls away above it,
+     then the box pins and the grid gets exactly what the two bars leave —
+     shrinking to fit rather than running under the keyboard. Its own class
+     rather than .solve-body, whose canvas-mode rules mustn't reach here. */
+  .builder-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    min-height: 0;
+  }
+  .builder-body .main {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .builder-body .board { flex: 1 1 auto; min-height: 0; }
+  .builder-fit {
+    flex: 1 1 auto;
+    min-height: 0;
+    container-type: size;
+    display: grid;
+    place-items: center;
+  }
+  .builder-fit .grid {
+    width: min(100%, calc((100cqh - var(--sh)) * var(--cols) / var(--rows)));
+  }
+  /* The fitted grid never needs the page to scroll under it, so every tool
+     owns its touches here — not just the paint tools (base rule): a finger
+     drag in Fill draws a multi-select marquee instead of being taken by
+     the scroller and cancelled. */
+  .builder-grid { touch-action: none; }
+  .builder-body .builder-autofill { width: 100%; }
+  /* No keyboard bar (paint tools): keep the grid's shadow off the screen edge. */
+  .builder-body > .main:last-child { padding-bottom: 14px; }
+  .builder-bar > .builder-bar-clue { margin-bottom: 4px; }
+
   /* The desktop banner is replaced by the one in the mobile bar. */
   .banner-desktop { display: none; }
   .keyboard { display: flex; }
@@ -3966,3 +4243,11 @@ html.sc-locked {
 /* ---- admin: sources named by nameplate ---------------------------------- */
 .admin-source { display: inline-flex; align-items: baseline; gap: 10px; }
 .admin-source-kind { font-weight: 600; }
+
+/* The publish dialog's "are you sure" — in the dialog, not a browser prompt. */
+.publish-warning {
+  margin: 0;
+  padding: 8px 10px;
+  border: 2px solid var(--accent);
+  font-size: 14px;
+}

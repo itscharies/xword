@@ -12,8 +12,9 @@ interface Rect {
 
 /**
  * Grid renderer for the builder. Every cell is interactive (black squares stay
- * clickable so they can be toggled back). Paint mode click/drag-paints black
- * squares with a crosshair cursor; fill mode selects cells — click, shift-click
+ * clickable so they can be toggled back). Paint mode click/drag-paints with
+ * the current brush (black squares, circles, shading, bars) with a crosshair
+ * cursor; fill mode selects cells — click, shift-click
  * to multi-select, or drag a marquee (shift-drag extends). Reuses the solver's
  * `.grid`/`.cell` classes.
  */
@@ -21,8 +22,8 @@ export function BuilderGrid({ b }: { b: Builder }) {
   const { grid, width, height, mode } = b;
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Paint-mode drag: paint each cell dragged over to the first cell's target
-  // value.
+  // Paint-mode drag: set each cell dragged over to the first cell's target
+  // value (on if the brush wasn't down there, off if it was).
   const painting = useRef(false);
   const paintBlack = useRef(false);
   // Last cell a drag visited (either mode) — dedupes the pointermove stream
@@ -85,11 +86,17 @@ export function BuilderGrid({ b }: { b: Builder }) {
   };
 
   const onCellDown = (r: number, c: number, e: React.PointerEvent) => {
+    // A touch captures its pointer to the square it lands on, which makes
+    // the browser report the finger as having left the grid the moment it
+    // crosses that square's edge — ending the stroke or marquee after one
+    // cell. Let go of the capture so a finger drag tracks like a mouse drag.
+    const el = e.target as Element;
+    if (el.hasPointerCapture?.(e.pointerId)) el.releasePointerCapture(e.pointerId);
     lastCell.current = { r, c };
     if (mode === "paint") {
       painting.current = true;
-      paintBlack.current = !grid[r][c].black;
-      b.setBlack(r, c, paintBlack.current);
+      paintBlack.current = !b.isPainted(r, c);
+      b.paint(r, c, paintBlack.current);
       return;
     }
     // Fill: start a possible marquee; resolve to click vs drag on release.
@@ -130,7 +137,7 @@ export function BuilderGrid({ b }: { b: Builder }) {
       const from = lastCell.current ?? p;
       const steps = Math.max(Math.abs(p.r - from.r), Math.abs(p.c - from.c), 1);
       for (let i = 1; i <= steps; i++) {
-        b.setBlack(
+        b.paint(
           from.r + Math.round(((p.r - from.r) * i) / steps),
           from.c + Math.round(((p.c - from.c) * i) / steps),
           paintBlack.current,

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { useBuilder } from "../hooks/useBuilder.ts";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { slotKey, useBuilder, type BuilderTool, type Symmetry } from "../hooks/useBuilder.ts";
 import { useAuth } from "../hooks/useAuthContext.tsx";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.ts";
 import { getProfile } from "../lib/profile.ts";
@@ -7,13 +7,16 @@ import { localIsoDate, publishPuzzle, updatePuzzle, type Visibility } from "../l
 import { saveSyndicatedPuzzle } from "../lib/syndicated.ts";
 import { setLeaveGuard } from "../lib/navGuard.ts";
 import type { Puzzle } from "../types.ts";
-import type { PuzzleSource } from "../lib/sources.ts";
+import { SIZE_LABEL, type PuzzleSource } from "../lib/sources.ts";
 import { BuilderGrid } from "./BuilderGrid.tsx";
-import { BuilderClues } from "./BuilderClues.tsx";
-import { BuilderSuggestions } from "./BuilderSuggestions.tsx";
+import { BuilderClues, ClueLinks } from "./BuilderClues.tsx";
+import { BuilderSuggestions, BuilderSuggestStrip } from "./BuilderSuggestions.tsx";
+import { useMediaQuery } from "../hooks/useMediaQuery.ts";
 import { BuilderAutofill } from "./BuilderAutofill.tsx";
 import { MobileKeyboard } from "./MobileKeyboard.tsx";
 import { RebusIcon } from "./RebusIcon.tsx";
+import { Select, type SelectOption } from "./Select.tsx";
+import { BuilderHelp } from "./BuilderHelp.tsx";
 import { Modal } from "./Modal.tsx";
 import { Tip } from "./Tip.tsx";
 import { PublishDialog } from "./PublishDialog.tsx";
@@ -21,17 +24,110 @@ import { Logo } from "./Logo.tsx";
 import {
   BarBottomIcon,
   BarRightIcon,
+  CaretIcon,
   CheckIcon,
   CircleIcon,
   EditIcon,
+  InfoIcon,
   LockIcon,
+  MirrorDiagIcon,
+  MirrorHIcon,
+  MirrorVIcon,
+  NoSymmetryIcon,
   SaveIcon,
   ShadeIcon,
   SquareIcon,
   SymmetryIcon,
   UnlockIcon,
+  ResetIcon,
   UploadIcon,
+  UserIcon,
 } from "./icons.tsx";
+
+const TOOLS: SelectOption<BuilderTool>[] = [
+  { value: "black", label: "Paint", icon: <SquareIcon /> },
+  { value: "fill", label: "Fill", icon: <CaretIcon /> },
+  { value: "rebus", label: "Rebus", icon: <RebusIcon /> },
+  { value: "circled", label: "Circle", icon: <CircleIcon /> },
+  { value: "shaded", label: "Shade", icon: <ShadeIcon /> },
+  { value: "barRight", label: "Bar →", icon: <BarRightIcon /> },
+  { value: "barBottom", label: "Bar ↓", icon: <BarBottomIcon /> },
+];
+
+const SYMMETRIES: SelectOption<Symmetry>[] = [
+  { value: "rotational", label: "Rotational", icon: <SymmetryIcon /> },
+  { value: "horizontal", label: "Horizontal", icon: <MirrorHIcon /> },
+  { value: "vertical", label: "Vertical", icon: <MirrorVIcon /> },
+  { value: "diagonal", label: "Diagonal", icon: <MirrorDiagIcon /> },
+  { value: "none", label: "Asymmetric", icon: <NoSymmetryIcon /> },
+];
+
+const KINDS: SelectOption<"crossword" | "cryptic">[] = [
+  { value: "crossword", label: "Crossword" },
+  { value: "cryptic", label: "Cryptic" },
+];
+
+/** "Thursday, 24 December 2026" in the viewer's locale, as the solver's
+ *  header shows it. Falls back to the raw text for a non-ISO date. */
+function longDate(iso: string): string {
+  const d = new Date(`${iso}T00:00:00`);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+}
+
+/** A grid dimension field. Typing only edits a local draft; the grid is
+ *  resized when the value is committed — Enter or leaving the field — so
+ *  passing through "1" on the way to "13" doesn't crop the grid on the way.
+ *  Escape puts the current size back. */
+function SizeInput({
+  label,
+  value,
+  onCommit,
+}: {
+  label: string;
+  value: number;
+  onCommit: (n: number) => void;
+}) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => setDraft(String(value)), [value]);
+  const commit = () => {
+    const n = Math.max(1, Math.min(40, Math.floor(Number(draft)) || value));
+    setDraft(String(n));
+    if (n !== value) onCommit(n);
+  };
+  return (
+    <label className="builder-field">
+      <span>{label}</span>
+      <input
+        className="text-input"
+        type="number"
+        inputMode="numeric"
+        enterKeyHint="done"
+        min={1}
+        max={40}
+        aria-label={label}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          // Stop the key here: once the field blurs, the page-level grid
+          // shortcuts would otherwise take the same Enter as "paint".
+          if (e.key === "Enter") {
+            e.stopPropagation();
+            e.currentTarget.blur();
+          } else if (e.key === "Escape") {
+            e.stopPropagation();
+            setDraft(String(value));
+            // Let the reset land before blur's commit reads the draft.
+            const el = e.currentTarget;
+            setTimeout(() => el.blur());
+          }
+        }}
+      />
+    </label>
+  );
+}
 
 /** Squares with no letter, or clues with no text — the same rough
  *  completeness check applies whether the puzzle is being exported or
@@ -66,8 +162,39 @@ export function Builder({
   const b = useBuilder();
   const { user } = useAuth();
   const sizeIsSquare = b.linked;
-  const formRef = useRef<HTMLDivElement>(null);
+  // Same breakpoint as index.css's mobile block.
+  const mobile = useMediaQuery("(max-width: 820px)");
+  const activeKey = b.activeSlot ? slotKey(b.activeSlot) : null;
+  const bodyRef = useRef<HTMLDivElement>(null);
   const [showPublish, setShowPublish] = useState(false);
+  const [showReset, setShowReset] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
+  // The clue bar's link editor: tucked behind "+ Link" until asked for, but
+  // always shown for a clue that already has links.
+  const [showLinks, setShowLinks] = useState(false);
+  const linksOpen = showLinks || b.activeLinks.length > 0;
+  useEffect(() => setShowLinks(false), [activeKey]);
+
+  // Header line under the title: who, when, and what kind of puzzle.
+  const byline = [
+    b.author.trim() && `By ${b.author.trim()}`,
+    b.editor.trim() && `Edited by ${b.editor.trim()}`,
+    b.date && longDate(b.date),
+    `${SIZE_LABEL[b.size]} ${b.width}×${b.height}`,
+    b.puzzleType === "cryptic" ? "Cryptic" : "Crossword",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  // Mobile: the body is one viewport tall and sticks once the header has
+  // scrolled away. When the keyboard bar appears (fill mode) with the header
+  // still showing, the bar would ride up over the grid — scroll the header
+  // off so the grid is whole, as the solver does on load.
+  useLayoutEffect(() => {
+    if (!mobile || b.mode !== "fill") return;
+    const body = bodyRef.current;
+    if (body && body.getBoundingClientRect().top > 1) body.scrollIntoView({ block: "start" });
+  }, [mobile, b.mode]);
   const [hasProfile, setHasProfile] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -80,7 +207,18 @@ export function Builder({
   // "Edit" button, not a fresh or still-unpublished draft — "Save draft"
   // doesn't apply (it would just be a confusing way to unpublish it), and
   // the publish action is really a re-save rather than a first publish.
-  const isEditingPublished = draftPuzzle ? draftPuzzle.visibility !== "draft" : false;
+  // Also true once a puzzle is published from this page: from then on it's
+  // the same situation, so the toolbar drops to the one Save button.
+  const [publishedHere, setPublishedHere] = useState(false);
+  const justPublished = useRef(false);
+  const isEditingPublished =
+    publishedHere || (draftPuzzle ? draftPuzzle.visibility !== "draft" : false);
+  // Flipped when the publish dialog closes, not the moment it succeeds, so
+  // its "Published! Share this link" screen doesn't reword itself mid-view.
+  const closePublish = () => {
+    setShowPublish(false);
+    if (justPublished.current) setPublishedHere(true);
+  };
 
   useDocumentTitle(
     editing ? `Fixing: ${editing.puzzle.title}` : "Crossword builder",
@@ -95,6 +233,22 @@ export function Builder({
       b.importPuzzle((editing ?? draftPuzzle)!.puzzle);
     }
   }, [editing, draftPuzzle, b]);
+
+  // A new puzzle is by whoever is signed in until they say otherwise.
+  const isNew = !editing && !draftPuzzle;
+  const { setDefaultAuthor } = b;
+  useEffect(() => {
+    if (!user || !isNew) return;
+    let live = true;
+    getProfile(user.id)
+      .then((p) => {
+        if (live && p) setDefaultAuthor(p.display_name || p.username);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [user, isNew, setDefaultAuthor]);
 
   // Nothing is autosaved, so warn before the work would be lost: the native
   // dialog for reload/tab-close, and a confirm for in-app navigation (the
@@ -115,12 +269,36 @@ export function Builder({
     };
   }, [b.dirty]);
 
+  // "Draft saved." / "Fix saved." are confirmations, not state: show them
+  // briefly, and drop them at once if the puzzle is edited again (it would
+  // no longer be true). Errors stay until the next attempt.
+  useEffect(() => {
+    if (!draftSaved && !saved) return;
+    if (b.dirty) {
+      setDraftSaved(false);
+      setSaved(false);
+      return;
+    }
+    const t = window.setTimeout(() => {
+      setDraftSaved(false);
+      setSaved(false);
+    }, 3000);
+    return () => window.clearTimeout(t);
+  }, [draftSaved, saved, b.dirty]);
+
+  const dialogOpen = useRef(false);
+  dialogOpen.current = showDetails || showPublish || showReset;
+
   // Physical keyboard → builder, unless a text field (clue / metadata) is
   // focused, so typing into inputs doesn't leak into the grid.
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const el = document.activeElement;
       if (el && (el.tagName === "INPUT" || el.tagName === "SELECT")) return;
+      if (dialogOpen.current) return; // a dialog is up: the grid is behind it
+      // Space/Enter on a focused button is that button's click, not the
+      // grid's "toggle direction" / "paint this square".
+      if (el && el.tagName === "BUTTON" && (e.key === " " || e.key === "Enter")) return;
       b.handleKeyDown(e);
     };
     window.addEventListener("keydown", handler);
@@ -165,16 +343,29 @@ export function Builder({
     // the feed fall back to the (UTC) day the draft row was first created.
     // Written back into builder state so later re-saves keep the same date.
     if (!isEditingPublished && !b.date) b.setDate(localIsoDate());
-    const puzzle = b.buildPuzzle();
-    const warnings = puzzleWarnings(puzzle);
-    if (warnings.length && !window.confirm(`Heads up: ${warnings.join(" and ")}. Publish anyway?`)) {
-      return;
-    }
     // A failed lookup leaves `hasProfile` unknown rather than asserting the
     // user has no profile and sending them to claim one they may well have.
     if (user) getProfile(user.id).then((p) => setHasProfile(Boolean(p))).catch(() => {});
     setShowPublish(true);
   };
+
+  // Sits after Save draft (or after Details when there is none to show).
+  const resetButton = (
+    <button
+      className="btn"
+      onClick={() => {
+        // Asked in a dialog of our own: native prompts are kept for leaving
+        // the page with unsaved work.
+        if (b.dirty) setShowReset(true);
+        else b.clearDraft();
+      }}
+      title="Start over with a blank grid"
+      aria-label="Reset to a blank grid"
+    >
+      <ResetIcon />
+      <span className="btn-label">Reset</span>
+    </button>
+  );
 
   return (
     <div className="app builder">
@@ -182,251 +373,283 @@ export function Builder({
         <div className="header-left">
           <Logo onClick={onOpenArchive} />
           <div className="title-block">
-            <h1>{editing ? `Fixing: ${editing.puzzle.title}` : "Crossword builder"}</h1>
-            <div className="byline">
-              {editing
-                ? "Correct the grid or clues, then save the fix"
-                : "Lay out a grid, fill it in, save it as a draft"}
-            </div>
+            <h1>
+              {editing ? "Fixing: " : ""}
+              {b.title.trim() || "Untitled"}
+            </h1>
+            <div className="byline">{byline}</div>
           </div>
         </div>
-        {!editing && (
-          <button
-            className="btn"
-            onClick={() => {
-              if (!b.dirty || window.confirm("Discard your changes and start a blank grid?"))
-                b.clearDraft();
-            }}
-            title="Start over with a blank grid"
-          >
-            New / Clear
-          </button>
-        )}
+        {/* Top-right corner, where the home page keeps its info button. */}
       </header>
 
-      <div className="builder-controls">
-        {/* Grid size */}
-        <div className="builder-group">
-          <label className="builder-field">
-            <span>{sizeIsSquare ? "Size" : "Width"}</span>
-            <input
-              className="text-input"
-              type="number"
-              min={1}
-              max={40}
-              value={b.width}
-              onChange={(e) =>
-                sizeIsSquare
-                  ? b.setSize(+e.target.value)
-                  : b.setWidth(+e.target.value)
-              }
-            />
-          </label>
-          <button
-            className={`btn icon-btn ${sizeIsSquare ? "active" : ""}`}
-            onClick={b.toggleLink}
-            title={
-              sizeIsSquare ? "Square (locked) — click to unlock" : "Unlocked"
-            }
-            aria-pressed={sizeIsSquare}
-          >
-            {sizeIsSquare ? <LockIcon /> : <UnlockIcon />}
-          </button>
-          {!sizeIsSquare && (
-            <label className="builder-field">
-              <span>Height</span>
-              <input
-                className="text-input"
-                type="number"
-                min={1}
-                max={40}
-                value={b.height}
-                onChange={(e) => b.setHeight(+e.target.value)}
+      {/* display: contents on desktop. On a phone it's the solver's layout:
+          a one-viewport-tall sticky box — toolbar, fitted grid, keyboard
+          bar — that the header scrolls away above (index.css). */}
+      <div className="builder-body" ref={bodyRef}>
+        <div className="builder-controls">
+          {/* What a tap or drag on the grid does. */}
+          {/* How the tool picked beside it works. */}
+          <BuilderHelp tool={b.tool} mobile={mobile} />
+          <div className="builder-field builder-tool">
+            <Select label="Tool" value={b.tool} onChange={b.setTool} options={TOOLS} />
+          </div>
+
+          {/* Where a painted black square's partner lands — only black
+              squares mirror, so it shows with the Paint tool alone. */}
+          {b.tool === "black" && (
+            <div className="builder-field builder-symmetry">
+              <Select
+                label="Symmetry"
+                value={b.symmetry}
+                onChange={b.setSymmetry}
+                options={SYMMETRIES.map((o) =>
+                  o.value === "diagonal" ? { ...o, disabled: b.width !== b.height } : o,
+                )}
               />
-            </label>
-          )}
-        </div>
-
-        {/* Mode */}
-        <div className="seg">
-          <button
-            className={`seg-btn ${b.mode === "paint" ? "active" : ""}`}
-            onClick={() => b.setMode("paint")}
-          >
-            <SquareIcon /> Paint
-          </button>
-          <button
-            className={`seg-btn ${b.mode === "fill" ? "active" : ""}`}
-            onClick={() => b.setMode("fill")}
-          >
-            <EditIcon /> Fill
-          </button>
-        </div>
-
-        {/* Symmetry + rebus */}
-        <button
-          className={`btn ${b.symmetry ? "active" : ""}`}
-          onClick={b.toggleSymmetry}
-          aria-pressed={b.symmetry}
-          title="Mirror black squares (180° rotational symmetry)"
-        >
-          <SymmetryIcon /> Symmetry
-        </button>
-        <button
-          className={`btn rebus-btn ${b.rebus ? "active" : ""}`}
-          onClick={b.toggleRebus}
-          aria-pressed={b.rebus}
-          disabled={b.mode !== "fill"}
-          title="Rebus: type multiple letters in one square"
-        >
-          <RebusIcon />
-        </button>
-
-        {/* Per-cell decorations — toggles reflecting the active cell's state.
-            Apply to the whole multi-selection when one is active. */}
-        <div className="builder-group builder-decor">
-          <button
-            className={`btn ${b.activeProps.circled ? "active" : ""}`}
-            onClick={() => b.toggleProp("circled")}
-            aria-pressed={b.activeProps.circled}
-            title="Circle"
-          >
-            <CircleIcon /> Circle
-          </button>
-          <button
-            className={`btn ${b.activeProps.shaded ? "active" : ""}`}
-            onClick={() => b.toggleProp("shaded")}
-            aria-pressed={b.activeProps.shaded}
-            title="Shading"
-          >
-            <ShadeIcon /> Shade
-          </button>
-          <button
-            className={`btn ${b.activeProps.barRight ? "active" : ""}`}
-            onClick={() => b.toggleProp("barRight")}
-            aria-pressed={b.activeProps.barRight}
-            title="Bar on the right edge"
-          >
-            <BarRightIcon /> Bar→
-          </button>
-          <button
-            className={`btn ${b.activeProps.barBottom ? "active" : ""}`}
-            onClick={() => b.toggleProp("barBottom")}
-            aria-pressed={b.activeProps.barBottom}
-            title="Bar on the bottom edge"
-          >
-            <BarBottomIcon /> Bar↓
-          </button>
-        </div>
-      </div>
-
-      <div className="main builder-main">
-        <div className="board">
-          <BuilderGrid b={b} />
-          <BuilderAutofill b={b} />
-          <BuilderSuggestions b={b} />
-        </div>
-        <BuilderClues b={b} />
-      </div>
-
-      {/* Metadata + export */}
-      <div className="builder-meta" ref={formRef}>
-        <label className="builder-field">
-          <span>Title</span>
-          <input className="text-input" value={b.title} onChange={(e) => b.setTitle(e.target.value)} />
-        </label>
-        <label className="builder-field">
-          <span>Author</span>
-          <input className="text-input" value={b.author} onChange={(e) => b.setAuthor(e.target.value)} />
-        </label>
-        <label className="builder-field">
-          <span>Editor</span>
-          <input className="text-input" value={b.editor} onChange={(e) => b.setEditor(e.target.value)} />
-        </label>
-        <label className="builder-field">
-          <span>Date</span>
-          <input className="text-input" type="date" value={b.date} onChange={(e) => b.setDate(e.target.value)} />
-        </label>
-
-        <div className="builder-settings">
-          <div className="builder-setting">
-            <span className="builder-field-label">Style</span>
-            <div className="seg">
-              {(["mini", "regular", "cryptic"] as const).map((t) => (
-                <button
-                  key={t}
-                  className={`seg-btn ${b.puzzleType === t ? "active" : ""}`}
-                  onClick={() => b.puzzleType !== t && b.setStyle(t)}
-                  aria-pressed={b.puzzleType === t}
-                >
-                  {t === "mini" ? "Mini" : t === "regular" ? "Regular" : "Cryptic"}
-                </button>
-              ))}
             </div>
-            {/* tip-up: the settings row sits at the page's bottom edge, so a
-                downward panel would fall below the fold. */}
-            <Tip
-              className="tip-up"
-              label="About the puzzle style setting"
-              tip="How the puzzle is categorised in the feed's Type filter. Small grids (up to 7×7) default to Mini. Cryptic puzzles also offer the anagram helper and show clue length enumerations like (3,4)."
-            >
-              <span className="builder-info">ⓘ</span>
-            </Tip>
-          </div>
-
-          <div className="builder-setting">
-            <span className="builder-field-label">Clue lengths</span>
-            <button
-              className={`btn ${b.autoEnumerate ? "active" : ""}`}
-              onClick={b.toggleAutoEnumerate}
-              aria-pressed={b.autoEnumerate}
-            >
-              (#) {b.autoEnumerate ? "On" : "Off"}
-            </button>
-            <Tip
-              className="tip-up"
-              label="About the clue lengths setting"
-              tip="On export, sets each clue's length enumeration like (3,4), split at any bars within the word. Switching to Cryptic turns this on; Regular turns it off."
-            >
-              <span className="builder-info">ⓘ</span>
-            </Tip>
-          </div>
-        </div>
-
-        <div className="builder-export">
-          {editing ? (
-            <>
-              {saved && <span className="savedata-status">Fix saved.</span>}
-              {saveError && <span className="savedata-status">{saveError}</span>}
-              <button className="btn btn-accent" onClick={() => void saveFix()} disabled={saving}>
-                {saving ? "Saving…" : (<><CheckIcon /> Save fix</>)}
-              </button>
-            </>
-          ) : user ? (
-            <>
-              {draftSaved && <span className="savedata-status">Draft saved.</span>}
-              {draftError && <span className="savedata-status">{draftError}</span>}
-              {!isEditingPublished && (
-                <button className="btn" onClick={() => void saveDraft()} disabled={draftSaving}>
-                  {draftSaving ? "Saving…" : (<><SaveIcon /> Save draft</>)}
-                </button>
-              )}
-              <button className="btn btn-accent" onClick={openPublish}>
-                {isEditingPublished ? "Save changes" : (<><UploadIcon /> Publish</>)}
-              </button>
-            </>
-          ) : (
-            <span className="savedata-status">
-              Sign in from the Account page to save drafts or publish.
-            </span>
           )}
+
+          <div className="builder-export">
+            <button
+              className="btn"
+              onClick={() => setShowDetails(true)}
+              title="Title, author, date, size and type"
+              aria-label="Puzzle details"
+            >
+              <EditIcon />
+              <span className="btn-label">Details</span>
+            </button>
+            {editing ? (
+              <>
+                {saved && <span className="savedata-status">Fix saved.</span>}
+                {saveError && <span className="savedata-status">{saveError}</span>}
+                <button className="btn btn-accent" onClick={() => void saveFix()} disabled={saving} aria-label="Save fix">
+                  <CheckIcon />
+                  <span className="btn-label">{saving ? "Saving…" : "Save fix"}</span>
+                </button>
+              </>
+            ) : user ? (
+              <>
+                {draftSaved && <span className="savedata-status">Draft saved.</span>}
+                {draftError && <span className="savedata-status">{draftError}</span>}
+                {!isEditingPublished && (
+                  <button className="btn" onClick={() => void saveDraft()} disabled={draftSaving} aria-label="Save draft">
+                    <SaveIcon />
+                    <span className="btn-label">{draftSaving ? "Saving…" : "Save draft"}</span>
+                  </button>
+                )}
+                {/* A published puzzle gets the one Save button: no draft to
+                    save, and no Reset — blanking it would overwrite the live
+                    puzzle on the next save. */}
+                {!isEditingPublished && resetButton}
+                <button
+                  className="btn btn-accent"
+                  onClick={openPublish}
+                  aria-label={isEditingPublished ? "Save changes" : "Publish"}
+                >
+                  {isEditingPublished ? <CheckIcon /> : <UploadIcon />}
+                  <span className="btn-label">{isEditingPublished ? "Save changes" : "Publish"}</span>
+                </button>
+              </>
+            ) : (
+              <>
+                {resetButton}
+              <button
+                className="btn"
+                onClick={onOpenAccount}
+                title="Sign in from the Account page to save drafts or publish"
+                aria-label="Sign in to save"
+              >
+                <UserIcon />
+                <span className="btn-label">Sign in to save</span>
+              </button>
+              </>
+            )}
+          </div>
         </div>
+
+        <div className="main builder-main">
+          <div className="board">
+            <div className="builder-fit">
+              <BuilderGrid b={b} />
+            </div>
+            {/* On a phone autofill and the suggestions ride above the
+                keyboard instead (BuilderSuggestStrip, in the bar below). */}
+            {!mobile && <BuilderAutofill b={b} />}
+            {!mobile && <BuilderSuggestions b={b} />}
+          </div>
+          {/* Desktop only, like the solver's clue list: on a phone clues are
+              written in the bar above the keyboard, one word at a time. */}
+          {!mobile && <BuilderClues b={b} />}
+        </div>
+
+        {/* Mobile fill-mode bar: word suggestions, then the active word's
+            clue (and its links), then the keyboard. */}
+        {b.mode === "fill" && (
+          <div className="mobile-bar builder-bar">
+            {mobile && <BuilderSuggestStrip b={b} />}
+            {b.activeSlot && activeKey && (
+              <div className="builder-bar-clue">
+                <div className="builder-bar-clue-row">
+                  <button
+                    className="builder-bar-num"
+                    onClick={b.toggleDirection}
+                    aria-label={`${b.activeSlot.number} ${b.activeSlot.direction} — switch direction`}
+                  >
+                    {b.activeSlot.number}
+                    {b.activeSlot.direction === "across" ? "A" : "D"}
+                  </button>
+                  <input
+                    value={b.clueText.get(activeKey) ?? ""}
+                    placeholder="Write the clue…"
+                    aria-label="Clue"
+                    enterKeyHint="done"
+                    onChange={(e) => b.setClue(activeKey, e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter") return;
+                      e.stopPropagation(); // not the grid's "switch direction"
+                      e.currentTarget.blur();
+                    }}
+                  />
+                  {!linksOpen && (
+                    <button
+                      className="builder-bar-link"
+                      onClick={() => setShowLinks(true)}
+                      aria-label="Link this clue to another"
+                    >
+                      + Link
+                    </button>
+                  )}
+                </div>
+                {linksOpen && <ClueLinks b={b} sourceKey={activeKey} />}
+              </div>
+            )}
+            <MobileKeyboard xw={b} onAnagram={() => {}} />
+          </div>
+        )}
       </div>
+
+      {showDetails && (
+        <Modal title="Puzzle details" onClose={() => setShowDetails(false)}>
+          <div className="builder-details">
+            <label className="builder-field wide">
+              <span>Title</span>
+              <input className="text-input" value={b.title} onChange={(e) => b.setTitle(e.target.value)} />
+            </label>
+            <label className="builder-field">
+              <span>Author</span>
+              <input className="text-input" value={b.author} onChange={(e) => b.setAuthor(e.target.value)} />
+            </label>
+            <label className="builder-field">
+              <span>Editor</span>
+              <input className="text-input" value={b.editor} onChange={(e) => b.setEditor(e.target.value)} />
+            </label>
+            <label className="builder-field">
+              <span>Date</span>
+              <input className="text-input" type="date" value={b.date} onChange={(e) => b.setDate(e.target.value)} />
+            </label>
+            <div className="builder-field">
+              <span>Type</span>
+              <Select
+                label="Type"
+                value={b.puzzleType === "cryptic" ? "cryptic" : "crossword"}
+                onChange={b.setKind}
+                options={KINDS}
+              />
+            </div>
+
+            {/* Grid size: applied on Enter or on leaving the field. */}
+            <div className="builder-group">
+              <SizeInput
+                label={sizeIsSquare ? "Size" : "Width"}
+                value={b.width}
+                onCommit={sizeIsSquare ? b.setSize : b.setWidth}
+              />
+              {!sizeIsSquare && (
+                <SizeInput label="Height" value={b.height} onCommit={b.setHeight} />
+              )}
+              <button
+                className="btn icon-btn"
+                onClick={b.toggleLink}
+                title={
+                  sizeIsSquare ? "Square (locked) — click to unlock" : "Unlocked"
+                }
+                aria-label="Keep the grid square"
+                aria-pressed={sizeIsSquare}
+              >
+                {sizeIsSquare ? <LockIcon /> : <UnlockIcon />}
+              </button>
+            </div>
+            <div className="builder-field">
+              <span className="builder-field-head">
+                Size class
+                <Tip
+                  className="tip-up"
+                  label="About puzzle sizes"
+                  tip="Set by the grid's longer side: Mini up to 7, Midi up to 12, Large up to 18, Extra Large beyond. It's what the feed's Size filter goes by."
+                >
+                  <span className="builder-info"><InfoIcon /></span>
+                </Tip>
+              </span>
+              <div className="builder-readout">
+                {SIZE_LABEL[b.size]}
+                <span>
+                  {b.width}×{b.height}
+                </span>
+              </div>
+            </div>
+
+            <div className="builder-field wide">
+              <span className="builder-field-head">
+                Clue lengths
+                <Tip
+                  className="tip-up"
+                  label="About the clue lengths setting"
+                  tip="On export, sets each clue's length enumeration like (3,4), split at any bars within the word. Switching to Cryptic turns this on; Crossword turns it off."
+                >
+                  <span className="builder-info"><InfoIcon /></span>
+                </Tip>
+              </span>
+              <button
+                className={`btn ${b.autoEnumerate ? "active" : ""}`}
+                onClick={b.toggleAutoEnumerate}
+                aria-pressed={b.autoEnumerate}
+              >
+                (#) {b.autoEnumerate ? "On" : "Off"}
+              </button>
+            </div>
+          </div>
+          <button className="btn btn-accent builder-details-done" onClick={() => setShowDetails(false)}>
+            Done
+          </button>
+        </Modal>
+      )}
+
+      {showReset && (
+        <Modal title="Reset the grid?" onClose={() => setShowReset(false)}>
+          <p>This discards your changes and starts a blank grid.</p>
+          <div className="modal-actions">
+            <button className="btn" onClick={() => setShowReset(false)}>
+              Keep editing
+            </button>
+            <button
+              className="btn btn-accent"
+              onClick={() => {
+                b.clearDraft();
+                setShowReset(false);
+              }}
+            >
+              Reset
+            </button>
+          </div>
+        </Modal>
+      )}
 
       {showPublish && (
         <Modal
           title={isEditingPublished ? "Save changes" : "Publish puzzle"}
-          onClose={() => setShowPublish(false)}
+          onClose={closePublish}
         >
           {hasProfile === false ? (
             <div className="setting-row">
@@ -438,25 +661,20 @@ export function Builder({
           ) : (
             <PublishDialog
               puzzle={b.buildPuzzle()}
-              onClose={() => setShowPublish(false)}
+              warnings={puzzleWarnings(b.buildPuzzle())}
+              onClose={closePublish}
               existingId={draftId}
               republish={isEditingPublished}
               onPublished={(id) => {
                 // Remember the row so a later re-publish updates it instead
                 // of inserting a duplicate, and the leave warnings stand down.
                 setDraftId(id);
+                justPublished.current = true;
                 b.markClean();
               }}
             />
           )}
         </Modal>
-      )}
-
-      {/* Mobile fill-mode keyboard */}
-      {b.mode === "fill" && (
-        <div className="mobile-bar">
-          <MobileKeyboard xw={b} onAnagram={() => {}} />
-        </div>
       )}
     </div>
   );

@@ -3,15 +3,17 @@ import type { Builder } from "../hooks/useBuilder.ts";
 import { suggest, type Suggestion } from "../lib/wordlist.ts";
 import { define, googleUrl, type Definition } from "../lib/define.ts";
 import { Sk } from "./Skeleton.tsx";
+import { AutofillStatus } from "./BuilderAutofill.tsx";
+import { WandIcon } from "./icons.tsx";
 
 const LINGER_MS = 250;
 // Gap between the chip and the popover.
 const GAP = 10;
 
-/** Fill suggestions for the active slot: words from the list that match the
- *  current letter pattern (crossing letters included), ranked by score.
- *  Lingering on a word for 2s pops up a short definition. */
-export function BuilderSuggestions({ b }: { b: Builder }) {
+/** Words from the list that match the active slot's letter pattern (crossing
+ *  letters included), ranked by score. Shared by the desktop panel and the
+ *  mobile strip above the keyboard. */
+function useSuggestions(b: Builder) {
   const [items, setItems] = useState<Suggestion[]>([]);
   const [state, setState] = useState<"idle" | "loading" | "ready" | "error">(
     "idle",
@@ -38,6 +40,72 @@ export function BuilderSuggestions({ b }: { b: Builder }) {
       live = false;
     };
   }, [pattern]);
+
+  return { items, state, pattern };
+}
+
+/** Mobile take on the suggestions: one sideways-scrolling row of word chips
+ *  at the top of the keyboard bar. Tap a word to fill the slot. */
+export function BuilderSuggestStrip({ b }: { b: Builder }) {
+  const { items, state, pattern } = useSuggestions(b);
+  const listRef = useRef<HTMLDivElement>(null);
+  // A new pattern is a new list: start it from its best words again.
+  useEffect(() => {
+    listRef.current?.scrollTo({ left: 0 });
+  }, [pattern]);
+  // The wand at the head of the row starts autofill, which then takes the
+  // row over — progress, then the options — until it's closed (accepted,
+  // dismissed or cancelled), when the words come back.
+  const af = b.autofill;
+  const afActive = af.status !== "idle";
+  useEffect(() => {
+    if (afActive) listRef.current?.scrollTo({ left: 0 });
+  }, [afActive]);
+
+  if (afActive) {
+    return (
+      <div className="builder-strip autofill" ref={listRef} aria-label="Autofill">
+        <span className="builder-strip-wand" aria-hidden>
+          <WandIcon />
+        </span>
+        <AutofillStatus af={af} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="builder-strip" ref={listRef} aria-label="Fill suggestions">
+      <button
+        className="builder-strip-wand"
+        onClick={af.start}
+        disabled={!af.canStart}
+        aria-label="Fill it in for me"
+      >
+        <WandIcon />
+      </button>
+      {!pattern && <span className="builder-strip-msg">Select a word for suggestions</span>}
+      {state === "loading" &&
+        Array.from({ length: 6 }, (_, i) => <Sk key={i} w={78} h={32} />)}
+      {state === "error" && (
+        <span className="builder-strip-msg">Couldn't load the word list.</span>
+      )}
+      {state === "ready" && items.length === 0 && (
+        <span className="builder-strip-msg">No matching words</span>
+      )}
+      {state !== "loading" &&
+        items.map((s) => (
+          <button key={s.word} onClick={() => b.fillSlot(s.word)}>
+            {s.word}
+          </button>
+        ))}
+    </div>
+  );
+}
+
+/** Fill suggestions for the active slot, as a panel under the grid.
+ *  Lingering on a word for 2s pops up a short definition. */
+export function BuilderSuggestions({ b }: { b: Builder }) {
+  const { items, state, pattern } = useSuggestions(b);
 
   // ---- hover-to-define popover -------------------------------------------
   const [hover, setHover] = useState<{
@@ -160,18 +228,6 @@ export function BuilderSuggestions({ b }: { b: Builder }) {
           ))}
         </ul>
       )}
-      <p className="builder-suggest-attr">
-        Words from{" "}
-        <a
-          href="https://www.spreadthewordlist.com/"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Spread the Word(list)
-        </a>{" "}
-        · CC BY-NC-SA 4.0
-      </p>
-
       {hover && (
         <div
           ref={popRef}

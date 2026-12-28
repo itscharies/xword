@@ -16,12 +16,16 @@ const VISIBILITY_OPTIONS: { value: Visibility; label: string; hint: string }[] =
  *  shareable link once it's live. */
 export function PublishDialog({
   puzzle,
+  warnings = [],
   onClose,
   existingId,
   republish,
   onPublished,
 }: {
   puzzle: Puzzle;
+  /** Things worth a second look before it goes live ("some clues are
+   *  empty") — shown above the button, which still publishes. */
+  warnings?: string[];
   onClose: () => void;
   /** Set when publishing a puzzle already saved as a draft — updates that
    *  row in place instead of inserting a duplicate. */
@@ -104,8 +108,18 @@ export function PublishDialog({
         </div>
       </div>
 
+      {warnings.length > 0 && (
+        <p className="publish-warning" role="status">
+          <strong>Heads up:</strong> {warnings.join(" and ")}.
+        </p>
+      )}
+
       <button className="btn btn-accent" type="submit" disabled={publishing}>
-        {publishing ? "Saving…" : republish ? "Save changes" : "Publish"}
+        {publishing
+          ? "Saving…"
+          : republish
+            ? warnings.length ? "Save anyway" : "Save changes"
+            : warnings.length ? "Publish anyway" : "Publish"}
       </button>
       {error && <span className="savedata-status">{error}</span>}
     </form>

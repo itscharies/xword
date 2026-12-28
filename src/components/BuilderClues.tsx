@@ -113,6 +113,13 @@ function Column({
   );
 }
 
+/** The link editor for one clue on its own (the mobile clue bar). */
+export function ClueLinks({ b, sourceKey }: { b: Builder; sourceKey: string }) {
+  const all = [...b.acrossStarts, ...b.downStarts];
+  const byKey = new Map(all.map((s) => [slotKey(s), s]));
+  return <LinkEditor b={b} sourceKey={sourceKey} byKey={byKey} all={all} />;
+}
+
 export function BuilderClues({ b }: { b: Builder }) {
   const all = [...b.acrossStarts, ...b.downStarts];
   const byKey = new Map(all.map((s) => [slotKey(s), s]));

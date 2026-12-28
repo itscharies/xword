@@ -249,15 +249,44 @@ export function useAutofill({
     [options.length],
   );
 
-  // Write the displayed proposal into the grid for real.
-  const accept = useCallback(() => {
+  // The squares of the word selected right now. Every option is a fill of
+  // the whole grid, so taking just this word from one still leaves the rest
+  // of the grid fillable.
+  const wordKeys = useMemo(
+    () =>
+      activeSlot
+        ? new Set(slotCells(activeSlot).map((p) => keyOf(p.row, p.col)))
+        : null,
+    [activeSlot],
+  );
+
+  // Set by "accept word": the next grid edit restarts the search whether or
+  // not one was running.
+  const researchRef = useRef(false);
+
+  // Write the displayed proposal into the grid for real — all of it, or
+  // ("word") only its letters for the selected word.
+  const accept = useCallback((scope: "grid" | "word" = "grid") => {
     const fill = options[index];
     if (!fill) return;
+    const only = scope === "word" ? wordKeys : null;
+    if (scope === "word" && !only) return;
     const g = gridRef.current.map((row) => row.map((c) => ({ ...c })));
     for (const [k, letter] of Object.entries(fill)) {
+      if (only && !only.has(k)) continue;
       const [r, c] = k.split(",").map(Number);
       const cell = g[r]?.[c];
       if (cell && !cell.black && !cell.solution) cell.solution = letter;
+    }
+    // Taking one word is an edit like typing it: leave the run alive and let
+    // the edit effect below keep the fills that agree with the new letters
+    // (the shown one among them) — and search again from the grid with that
+    // word in it, even if the last search had finished: its fills were
+    // spread over every word that could go there, so few of them survive.
+    if (only) {
+      researchRef.current = true;
+      setGrid(g);
+      return;
     }
     // Accepting mid-search: stop the worker before its next solution lands.
     runIdRef.current++;
@@ -270,7 +299,7 @@ export function useAutofill({
     setIndex(0);
     clearVariants();
     setGrid(g);
-  }, [options, index, gridRef, setGrid, clearVariants]);
+  }, [options, index, wordKeys, gridRef, setGrid, clearVariants]);
 
   // Grid edits: keep what still fits, drop the rest (skip the mount-time run).
   const mounted = useRef(false);
@@ -313,7 +342,9 @@ export function useAutofill({
     if (keptIndex < 0) keptIndex = Math.max(0, kept.length - 1);
 
     const wasRunning = statusRef.current === "running";
-    if (wasRunning && canStart && kept.length < SOLUTION_CAP) {
+    const research = researchRef.current;
+    researchRef.current = false;
+    if ((wasRunning || research) && canStart && kept.length < SOLUTION_CAP) {
       // The search in flight is looking for fills of the old grid: start it
       // over against the new letters, holding on to the survivors.
       launchRef.current(kept, keptIndex);
@@ -337,9 +368,16 @@ export function useAutofill({
     return fill ? new Map(Object.entries(fill)) : null;
   }, [options, index]);
 
+  // The shown option has letters to give the selected word.
+  const canAcceptWord = useMemo(
+    () => !!proposal && !!wordKeys && [...wordKeys].some((k) => proposal.has(k)),
+    [proposal, wordKeys],
+  );
+
   return {
     status,
     count: options.length,
+    canAcceptWord,
     index,
     nodes,
     exhausted,

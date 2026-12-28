@@ -97,6 +97,15 @@ export const EditIcon = () => (
   </svg>
 );
 
+// Fill tool: a text caret (I-beam) — typing letters into the grid. The pen
+// above is kept for "edit details".
+export const CaretIcon = () => (
+  <svg {...base}>
+    <path d="M12 5v14" {...flush} />
+    <path d="M8 4h8M8 20h8" />
+  </svg>
+);
+
 // Comment thread: a speech bubble (Feather "message-circle").
 // The tail's tip is pulled in from Feather's (3, 21): a mitred corner runs
 // well past its point, and from there it stuck out as a spike.
@@ -212,6 +221,37 @@ export const SymmetryIcon = () => (
   </svg>
 );
 
+// The mirror symmetries: the axis, with a black square either side of it.
+// "None" is one square on its own.
+const block = { fill: "currentColor", stroke: "none" };
+export const MirrorHIcon = () => (
+  <svg {...base} strokeWidth={2}>
+    <path d="M12 3v18" {...flush} />
+    <rect x="3" y="8" width="5" height="8" {...block} />
+    <rect x="16" y="8" width="5" height="8" {...block} />
+  </svg>
+);
+export const MirrorVIcon = () => (
+  <svg {...base} strokeWidth={2}>
+    <path d="M3 12h18" {...flush} />
+    <rect x="8" y="3" width="8" height="5" {...block} />
+    <rect x="8" y="16" width="8" height="5" {...block} />
+  </svg>
+);
+export const MirrorDiagIcon = () => (
+  <svg {...base} strokeWidth={2}>
+    <path d="M4 4l16 16" {...flush} />
+    <rect x="14" y="4" width="6" height="6" {...block} />
+    <rect x="4" y="14" width="6" height="6" {...block} />
+  </svg>
+);
+export const NoSymmetryIcon = () => (
+  <svg {...base} strokeWidth={2}>
+    <rect x="4" y="4" width="16" height="16" />
+    <rect x="7" y="7" width="5" height="5" {...block} />
+  </svg>
+);
+
 // Circle decoration toggle: a plain ring.
 export const CircleIcon = () => (
   <svg {...base}>
@@ -302,6 +342,18 @@ export const WandIcon = () => (
 export const ChevronDownIcon = () => (
   <svg {...base} width={16} height={16} strokeWidth={3}>
     <path d="M5 9l7 7 7-7" />
+  </svg>
+);
+
+// Previous / next (the autofill option pager) — ChevronDownIcon, turned.
+export const ChevronLeftIcon = () => (
+  <svg {...base} width={16} height={16} strokeWidth={3}>
+    <path d="M15 5l-7 7 7 7" />
+  </svg>
+);
+export const ChevronRightIcon = () => (
+  <svg {...base} width={16} height={16} strokeWidth={3}>
+    <path d="M9 5l7 7-7 7" />
   </svg>
 );
 
