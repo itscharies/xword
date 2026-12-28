@@ -16,7 +16,16 @@
 // The builder trusts the list wholesale: autofill draws from every entry, and
 // hand-typed words outside it get the unknown-word highlight.
 //
-// Usage: tsx scripts/build-wordlist.ts <path-to-stwl.dict>
+// The two bands that remain say little about which word to offer first, so an
+// optional second file orders the output by how common each word is: a
+// `word<TAB>count` list such as Peter Norvig's count_1w.txt
+// (https://norvig.com/ngrams/). Only the order is taken from it — the app
+// sorts each length by score and keeps file order within a score, so common
+// words surface first in suggestions and autofill. Entries it doesn't know
+// (mostly multi-word phrases) follow in A–Z order. public/wordlist.txt is
+// itself a valid source, to re-order the served list in place.
+//
+// Usage: tsx scripts/build-wordlist.ts <path-to-stwl.dict> [path-to-counts.txt]
 
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -30,6 +39,13 @@ async function main() {
   const src = process.argv[2];
   if (!src) throw new Error("Pass the path to the STWL .dict file.");
   const raw = await readFile(src, "utf8");
+  const counts = new Map<string, number>();
+  if (process.argv[3]) {
+    for (const line of (await readFile(process.argv[3], "utf8")).split(/\r?\n/)) {
+      const m = /^([A-Za-z]+)\s+(\d+)$/.exec(line.trim());
+      if (m) counts.set(m[1].toUpperCase(), Number(m[2]));
+    }
+  }
   const out: string[] = [];
   let dropped = 0;
   for (const line of raw.split(/\r?\n/)) {
@@ -44,6 +60,13 @@ async function main() {
       continue;
     }
     out.push(`${m[1]};${score}`);
+  }
+  if (counts.size) {
+    const word = (entry: string) => entry.slice(0, entry.indexOf(";"));
+    out.sort((a, b) => {
+      const [wa, wb] = [word(a), word(b)];
+      return (counts.get(wb) ?? 0) - (counts.get(wa) ?? 0) || (wa < wb ? -1 : wa > wb ? 1 : 0);
+    });
   }
   await writeFile(OUT, out.join("\n") + "\n", "utf8");
   console.log(`wrote ${out.length} entries to ${OUT} (dropped ${dropped})`);
