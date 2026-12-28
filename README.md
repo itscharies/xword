@@ -25,16 +25,16 @@ src/                              the React + TypeScript solving UI
 Sources span six papers:
 
 - **NY Times** (`nyt`) — pzzl text format, id `YYMMDD`.
-- **Seattle Times** (AmuseLabs) — `st-large`, `st-mini` (dated ids) and
-  `st-midi` (sequential `midi-crossword-<N>`, labelled by publishTime). The
-  non-large *regular* set is deactivated upstream.
+- **Seattle Times** (AmuseLabs) — `st-large`, `st-mini`, `st-midi-modern`
+  (dated ids) and `st-midi` (sequential `midi-crossword-<N>`, labelled by
+  publishTime). The non-large *regular* set is deactivated upstream.
 - **LA Times** (`latimes`) — the LA Times' own AmuseLabs instance
   (`lat.amuselabs.com`, ids `tcaYYMMDD`), reusing the Seattle Times
   descrambler/parser — this feed carries circled cells, which the old Andrews
   McMeel uclick XML didn't. The player needs a `loadToken` (minted by the
   date-picker page) plus an `fvlt` checksum; see `fetch-latimes.ts`.
 - **Guardian** — `gdn-quick`, `gdn-cryptic`, `gdn-quiptic`, `gdn-quick-cryptic`,
-  `gdn-prize`, `gdn-mini`; each puzzle's data is embedded in its page `.json`,
+  `gdn-mini`; each puzzle's data is embedded in its page `.json`,
   walked back by number per type. (Everyman is an Observer puzzle, gone from
   the Guardian since ~April 2025, so it isn't available.)
 - **New Yorker** (`tny-crossword`, `tny-mini`) — each date's page embeds a game

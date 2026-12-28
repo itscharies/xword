@@ -28,14 +28,14 @@ export function AboutPuzzles() {
           </li>
           <li>
             <b>Seattle Times</b> — the paper's own free daily crosswords
-            (large, mini and midi).
+            (large, mini, midi and modern midi).
           </li>
           <li>
             <b>LA Times</b> — the free daily crossword on latimes.com.
           </li>
           <li>
             <b>The Guardian</b> — the free crosswords on theguardian.com
-            (quick, cryptic, quiptic, quick cryptic, prize and mini).
+            (quick, cryptic, quiptic, quick cryptic and mini).
           </li>
           <li>
             <b>The New Yorker</b> — the free crossword and mini on
@@ -43,7 +43,7 @@ export function AboutPuzzles() {
           </li>
           <li>
             <b>The Independent</b> — the free crosswords on independent.co.uk
-            (Sunday, cryptic and mini).
+            (daily, Sunday, cryptic and mini).
           </li>
         </ul>
       </section>

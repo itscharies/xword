@@ -1,10 +1,11 @@
 // Fetch Seattle Times crosswords from AmuseLabs (PuzzleMe), parse them to JSON,
 // and write them under public/puzzles/<source>/. Existing puzzles are skipped.
 //
-// Three live sets, two id schemes:
-//   st-large  dated   seattle-crossword_YYYYMMDD
-//   st-mini   dated   seattle-crossword-mini-YYYYMMDD
-//   st-midi   serial  midi-crossword-<N>  (anchored, labelled by publishTime)
+// Four live sets, two id schemes:
+//   st-large        dated   seattle-crossword_YYYYMMDD
+//   st-mini         dated   seattle-crossword-mini-YYYYMMDD
+//   st-midi-modern  dated   seattletimes-pop-midi-YYYYMMDD  (daily since 2026-10-01)
+//   st-midi         serial  midi-crossword-<N>  (anchored, labelled by publishTime)
 //
 // Run: npm run fetch:amuse [days]   (default 21 days back)
 import { parseAmuse, extractRawc, decodeRawc } from "./parse-amuse.ts";
@@ -145,6 +146,11 @@ async function main(): Promise<void> {
     "st-mini",
     "seattletimes-crossword-mini",
     (ymd) => `seattle-crossword-mini-${ymd}`,
+  );
+  added += await fetchDated(
+    "st-midi-modern",
+    "seattletimes-contemporary-midi-crossword",
+    (ymd) => `seattletimes-pop-midi-${ymd}`,
   );
   added += await fetchMidi();
 

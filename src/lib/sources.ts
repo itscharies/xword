@@ -5,11 +5,12 @@ import type { PuzzleType } from "../types.ts";
 
 // Seattle Times publishes several AmuseLabs sets. The non-"large" daily set
 // (seattletimes-crossword) is deactivated upstream (errorCode 115), but large,
-// midi, and mini are live.
+// midi, modern midi, and mini are live.
 export type PuzzleSource =
   | "nyt"
   | "st-large"
   | "st-midi"
+  | "st-midi-modern"
   | "st-mini"
   | "latimes"
   | "gdn-quick"
@@ -42,6 +43,11 @@ export const SOURCES: Record<PuzzleSource, SourceMeta> = {
     type: "Crossword",
   },
   "st-midi": { label: "Seattle Times Midi", paper: "Seattle Times", type: "Midi" },
+  "st-midi-modern": {
+    label: "Seattle Times Modern Midi",
+    paper: "Seattle Times",
+    type: "Midi",
+  },
   "st-mini": { label: "Seattle Times Mini", paper: "Seattle Times", type: "Mini" },
   "gdn-quick": { label: "Guardian Quick", paper: "Guardian", type: "Crossword" },
   "gdn-cryptic": { label: "Guardian Cryptic", paper: "Guardian", type: "Cryptic" },
@@ -80,6 +86,7 @@ export const SOURCE_SHORT: Record<PuzzleSource, string> = {
   latimes: "Crossword",
   "st-large": "Crossword",
   "st-midi": "Midi",
+  "st-midi-modern": "Modern Midi",
   "st-mini": "Mini",
   "gdn-quick": "Quick",
   "gdn-cryptic": "Cryptic",
@@ -103,6 +110,7 @@ export const SOURCE_ORDER: PuzzleSource[] = [
   "latimes",
   "st-large",
   "st-midi",
+  "st-midi-modern",
   "st-mini",
   "gdn-quick",
   "gdn-cryptic",
