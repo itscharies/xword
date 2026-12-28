@@ -3,6 +3,8 @@ import { slotKey, useBuilder, type BuilderTool, type Symmetry } from "../hooks/u
 import { useAuth } from "../hooks/useAuthContext.tsx";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.ts";
 import { getProfile } from "../lib/profile.ts";
+import { showToast } from "../lib/toast.ts";
+import { useStuck } from "../hooks/useStuck.ts";
 import { localIsoDate, publishPuzzle, updatePuzzle, type Visibility } from "../lib/puzzles.ts";
 import { saveSyndicatedPuzzle } from "../lib/syndicated.ts";
 import { setLeaveGuard } from "../lib/navGuard.ts";
@@ -166,6 +168,9 @@ export function Builder({
   const mobile = useMediaQuery("(max-width: 820px)");
   const activeKey = b.activeSlot ? slotKey(b.activeSlot) : null;
   const bodyRef = useRef<HTMLDivElement>(null);
+  // Pinned under the status bar → takes the safe-area inset, as the solver's
+  // action bar does (index.css).
+  const controlsRef = useStuck<HTMLDivElement>();
   const [showPublish, setShowPublish] = useState(false);
   const [showReset, setShowReset] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
@@ -197,12 +202,8 @@ export function Builder({
   }, [mobile, b.mode]);
   const [hasProfile, setHasProfile] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [draftId, setDraftId] = useState<string | null>(draftPuzzle?.id ?? null);
   const [draftSaving, setDraftSaving] = useState(false);
-  const [draftError, setDraftError] = useState<string | null>(null);
-  const [draftSaved, setDraftSaved] = useState(false);
   // Reopening something already published/unlisted/etc. via the Solver's
   // "Edit" button, not a fresh or still-unpublished draft — "Save draft"
   // doesn't apply (it would just be a confusing way to unpublish it), and
@@ -269,23 +270,6 @@ export function Builder({
     };
   }, [b.dirty]);
 
-  // "Draft saved." / "Fix saved." are confirmations, not state: show them
-  // briefly, and drop them at once if the puzzle is edited again (it would
-  // no longer be true). Errors stay until the next attempt.
-  useEffect(() => {
-    if (!draftSaved && !saved) return;
-    if (b.dirty) {
-      setDraftSaved(false);
-      setSaved(false);
-      return;
-    }
-    const t = window.setTimeout(() => {
-      setDraftSaved(false);
-      setSaved(false);
-    }, 3000);
-    return () => window.clearTimeout(t);
-  }, [draftSaved, saved, b.dirty]);
-
   const dialogOpen = useRef(false);
   dialogOpen.current = showDetails || showPublish || showReset;
 
@@ -308,12 +292,11 @@ export function Builder({
   const saveFix = async () => {
     if (!editing || saving) return;
     setSaving(true);
-    setSaveError(null);
     const { error } = await saveSyndicatedPuzzle(editing.source, editing.date, b.buildPuzzle());
     setSaving(false);
-    if (error) setSaveError(error);
+    if (error) showToast(error, "error");
     else {
-      setSaved(true);
+      showToast("Fix saved");
       b.markClean();
     }
   };
@@ -321,18 +304,16 @@ export function Builder({
   const saveDraft = async () => {
     if (!user || draftSaving) return;
     setDraftSaving(true);
-    setDraftError(null);
-    setDraftSaved(false);
     const puzzle = b.buildPuzzle();
     const title = puzzle.title.trim() || "Untitled draft";
     const { id, error } = draftId
       ? await updatePuzzle(draftId, title, puzzle, "draft").then((r) => ({ id: draftId, error: r.error }))
       : await publishPuzzle(user.id, title, puzzle, "draft");
     setDraftSaving(false);
-    if (error) setDraftError(error);
+    if (error) showToast(error, "error");
     else {
       if (id) setDraftId(id);
-      setDraftSaved(true);
+      showToast("Draft saved");
       b.markClean();
     }
   };
@@ -387,7 +368,7 @@ export function Builder({
           a one-viewport-tall sticky box — toolbar, fitted grid, keyboard
           bar — that the header scrolls away above (index.css). */}
       <div className="builder-body" ref={bodyRef}>
-        <div className="builder-controls">
+        <div className="builder-controls" ref={controlsRef}>
           {/* What a tap or drag on the grid does. */}
           {/* How the tool picked beside it works. */}
           <BuilderHelp tool={b.tool} mobile={mobile} />
@@ -422,8 +403,6 @@ export function Builder({
             </button>
             {editing ? (
               <>
-                {saved && <span className="savedata-status">Fix saved.</span>}
-                {saveError && <span className="savedata-status">{saveError}</span>}
                 <button className="btn btn-accent" onClick={() => void saveFix()} disabled={saving} aria-label="Save fix">
                   <CheckIcon />
                   <span className="btn-label">{saving ? "Saving…" : "Save fix"}</span>
@@ -431,8 +410,6 @@ export function Builder({
               </>
             ) : user ? (
               <>
-                {draftSaved && <span className="savedata-status">Draft saved.</span>}
-                {draftError && <span className="savedata-status">{draftError}</span>}
                 {!isEditingPublished && (
                   <button className="btn" onClick={() => void saveDraft()} disabled={draftSaving} aria-label="Save draft">
                     <SaveIcon />

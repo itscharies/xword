@@ -177,7 +177,7 @@ summary,
   /* env() insets on every side at every breakpoint: the desktop layout is
      also what a landscape phone gets (it's wider than the mobile breakpoint),
      where the notch sits on the left/right edge. Zero outside a PWA. */
-  padding: calc(18px + env(safe-area-inset-top, 0px))
+  padding: calc(18px + var(--safe-top))
     calc(18px + env(safe-area-inset-right, 0px))
     calc(18px + env(safe-area-inset-bottom, 0px))
     calc(18px + env(safe-area-inset-left, 0px));
@@ -1690,7 +1690,7 @@ select.text-input.compact {
   /* env() insets keep dialogs (and the × that floats beside/above them)
      clear of the status bar, home indicator, and landscape notch in an
      installed PWA (viewport-fit=cover); zero in a regular browser tab. */
-  padding: calc(20px + env(safe-area-inset-top, 0px))
+  padding: calc(20px + var(--safe-top))
     calc(20px + env(safe-area-inset-right, 0px))
     calc(20px + env(safe-area-inset-bottom, 0px))
     calc(20px + env(safe-area-inset-left, 0px));
@@ -1743,7 +1743,7 @@ select.text-input.compact {
      inside itself instead of pushing past the safe areas. */
   max-height: min(
     85vh,
-    calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))
+    calc(100dvh - 40px - var(--safe-top) - env(safe-area-inset-bottom, 0px))
   );
   overflow-y: auto;
 }
@@ -2181,7 +2181,7 @@ html.sc-locked {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: calc(8px + env(safe-area-inset-top, 0px) * var(--sc-safe-top, 1))
+  padding: calc(8px + var(--safe-top) * var(--sc-safe-top, 1))
     calc(14px + env(safe-area-inset-right, 0px)) 8px
     calc(14px + env(safe-area-inset-left, 0px));
   background: var(--bg);
@@ -2376,7 +2376,7 @@ html.sc-locked {
   .modal {
     max-height: min(
       85vh,
-      calc(100dvh - 88px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))
+      calc(100dvh - 88px - var(--safe-top) - env(safe-area-inset-bottom, 0px))
     );
   }
 }
@@ -2409,7 +2409,7 @@ html.sc-locked {
 /* Bare full-page notices render outside .app, so they carry their own
    safe-area padding. */
 .loading, .error {
-  padding: calc(40px + env(safe-area-inset-top, 0px))
+  padding: calc(40px + var(--safe-top))
     calc(40px + env(safe-area-inset-right, 0px))
     calc(40px + env(safe-area-inset-bottom, 0px))
     calc(40px + env(safe-area-inset-left, 0px));
@@ -3501,7 +3501,7 @@ span.builder-strip-wand { color: var(--muted); padding: 0 2px; }
   /* env() insets keep content clear of the notch/status bar and the rounded
      screen edges when installed to the home screen (viewport-fit=cover). */
   .app {
-    padding: calc(14px + env(safe-area-inset-top, 0px))
+    padding: calc(14px + var(--safe-top))
       calc(14px + env(safe-area-inset-right, 0px))
       env(safe-area-inset-bottom, 0px)
       calc(14px + env(safe-area-inset-left, 0px));
@@ -3510,7 +3510,8 @@ span.builder-strip-wand { color: var(--muted); padding: 0 2px; }
   /* Pages whose bottom edge is a sticky bar (solver/builder keyboard bar)
      hand the inset to the bar instead — it pads for the home indicator
      itself, and app-level bottom padding would open a gap beneath it. */
-  .app:has(.mobile-bar) { padding-bottom: 0; }
+  .app:has(.mobile-bar),
+  .builder.app { padding-bottom: 0; }
   .main { grid-template-columns: 1fr; }
   .board { width: 100%; align-items: stretch; }
   .grid { width: 100%; gap: 1px; }
@@ -3578,15 +3579,6 @@ span.builder-strip-wand { color: var(--muted); padding: 0 2px; }
     justify-content: center;
   }
   .builder-tool .select-value { overflow: hidden; text-overflow: ellipsis; }
-  .builder-export .savedata-status {
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 14px;
-    padding: 3px 8px;
-    background: var(--surface);
-    border: 2px solid var(--line);
-    color: var(--fg);
-  }
   .builder-controls { flex-wrap: wrap; }
   .builder-tool { flex: 1 1 80px; }
 
@@ -3632,7 +3624,9 @@ span.builder-strip-wand { color: var(--muted); padding: 0 2px; }
   .builder-grid { touch-action: none; }
   .builder-body .builder-autofill { width: 100%; }
   /* No keyboard bar (paint tools): keep the grid's shadow off the screen edge. */
-  .builder-body > .main:last-child { padding-bottom: 14px; }
+  .builder-body > .main:last-child {
+    padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  }
   .builder-bar > .builder-bar-clue { margin-bottom: 4px; }
 
   /* The desktop banner is replaced by the one in the mobile bar. */
@@ -3665,8 +3659,9 @@ span.builder-strip-wand { color: var(--muted); padding: 0 2px; }
      filling behind it. Applied permanently instead, the inset reads as a
      status-bar-sized dead gap below the header whenever the page is
      scrolled to the top. In a regular browser the inset is 0 either way. */
-  .actionbar.stuck {
-    padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  .actionbar.stuck,
+  .builder-controls.stuck {
+    padding-top: calc(8px + var(--safe-top));
   }
 
   .actionbar .btn {
@@ -3742,7 +3737,7 @@ span.builder-strip-wand { color: var(--muted); padding: 0 2px; }
   }
   .solver.app > :first-child,
   .builder.app > :first-child {
-    margin-top: calc(14px + env(safe-area-inset-top, 0px));
+    margin-top: calc(14px + var(--safe-top));
   }
   /* Children keep their natural height; the column scrolls rather than
      squeezing them (flex items would otherwise shrink to fit .app's now
@@ -4252,4 +4247,53 @@ span.builder-strip-wand { color: var(--muted); padding: 0 2px; }
   padding: 8px 10px;
   border: 2px solid var(--accent);
   font-size: 14px;
+}
+
+/* App-wide toasts (lib/toast.ts) — top-centre, so they clear the editor's
+   keyboard bar and the update banner at the bottom. */
+.toasts {
+  position: fixed;
+  top: calc(12px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 110;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  padding: 10px 14px;
+  background: var(--surface);
+  color: var(--fg);
+  border: var(--bw) solid var(--line);
+  box-shadow: var(--sh) var(--sh) 0 var(--shadow-col);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  animation: toast-in 0.15s ease-out;
+}
+.toast-error { border-color: var(--accent); }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(-6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
+}
+
+/* The top safe area, used everywhere in place of the raw inset. An installed
+   iOS web app draws a soft blur over the page along the bottom of the status
+   bar, reaching below the inset it reports, so content placed right at the
+   inset sat in it; there the safe zone is 16px deeper. (-webkit-touch-callout
+   exists only on iOS WebKit.) */
+:root { --safe-top: env(safe-area-inset-top, 0px); }
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    :root { --safe-top: calc(env(safe-area-inset-top, 0px) + 16px); }
+  }
 }

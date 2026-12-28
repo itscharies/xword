@@ -93,6 +93,7 @@ import { SessionChat } from "./components/SessionChat.tsx";
 import { SessionChatOverlay } from "./components/SessionChatOverlay.tsx";
 import { MockAuthSwitcher } from "./components/MockAuthSwitcher.tsx";
 import { UpdateToast } from "./components/UpdateToast.tsx";
+import { Toasts } from "./components/Toasts.tsx";
 import {
   EditIcon,
   FullscreenExitIcon,
@@ -168,6 +169,7 @@ export default function App() {
           "signed in as" state. See MockAuthSwitcher.tsx. */}
       {MOCK_MODE && <MockAuthSwitcher />}
       <UpdateToast />
+      <Toasts />
     </>
   );
 }
