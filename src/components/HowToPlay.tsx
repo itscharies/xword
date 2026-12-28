@@ -35,8 +35,7 @@ export function HowToPlay() {
         <p>
           Stuck? <b>Check</b> flags wrong letters and <b>Reveal</b> fills in the
           answer. Each works on the current <b>cell</b>, the current <b>word</b>,
-          or the whole <b>puzzle</b>. Reveal is hidden until you turn it on in{" "}
-          <b>Settings</b>.
+          or the whole <b>puzzle</b>. You can hide Reveal in <b>Settings</b>.
         </p>
       </section>
 

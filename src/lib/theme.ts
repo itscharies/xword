@@ -267,11 +267,11 @@ export const { get: getAutocheck, set: setAutocheck } = boolPref(
 );
 
 /** Offer Reveal while solving — the toolbar button and its Ctrl+B/R/G
- *  shortcuts. Off unless asked for, so an answer is never one stray tap
- *  away; Check stays available either way. */
+ *  shortcuts. On by default; turning it off keeps an answer from being one
+ *  stray tap away. Check stays available either way. */
 export const { get: getShowReveal, set: setShowReveal } = boolPref(
   "xword:showReveal",
-  false,
+  true,
   { notify: true },
 );
 
