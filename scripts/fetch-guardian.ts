@@ -13,7 +13,6 @@ import type { PuzzleSource } from "../src/lib/sources.ts";
 const SITE = "https://www.theguardian.com/crosswords";
 
 const TYPES: Array<{ source: PuzzleSource; slug: string }> = [
-  { source: "gdn-quick", slug: "quick" },
   { source: "gdn-cryptic", slug: "cryptic" },
   { source: "gdn-quiptic", slug: "quiptic" },
   { source: "gdn-quick-cryptic", slug: "quick-cryptic" },
