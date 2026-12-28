@@ -4,7 +4,7 @@
 import { supabase, mockMode } from "./supabase.ts";
 import type { Puzzle, PuzzleType } from "../types.ts";
 import type { Profile } from "./profile.ts";
-import type { PuzzleSource } from "./sources.ts";
+import type { PuzzleSize, PuzzleSource } from "./sources.ts";
 import type { AccentId } from "./theme.ts";
 
 export type Visibility = "public" | "mutual" | "unlisted" | "draft";
@@ -136,12 +136,27 @@ export function localIsoDate(): string {
   return `${y}-${m}-${day}`;
 }
 
+/** What the feed query should narrow to — null on an axis means no filter
+ *  there. Mirrors list_archive_feed's p_sources / p_cryptic / p_sizes. */
+export interface FeedFilter {
+  /** Syndicated sources to include; an empty array means none at all. */
+  sources: PuzzleSource[] | null;
+  /** Community puzzles only: true = cryptics, false = everything else. */
+  cryptic: boolean | null;
+  sizes: PuzzleSize[] | null;
+}
+
+/** Set once a request shows the backend predates the filter arguments, so
+ *  the rest of the session skips the doomed first attempt. */
+let feedFiltersUnsupported = false;
+
 /** One page of the merged home feed (syndicated + community puzzles),
  *  newest first, with same-day community puzzles sorted ahead of syndicated
  *  ones. `includeFollowing = false` drops community puzzles from the feed
  *  entirely rather than just hiding them client-side, so pages stay full —
  *  see `list_archive_feed`'s migration comment for why that matters.
- *  `includeMine` does the same for the viewer's own published puzzles.
+ *  `includeMine` does the same for the viewer's own published puzzles, and
+ *  `filter` narrows by source, type and size in the query itself.
  *  `failed` distinguishes "the feed couldn't be fetched" from a genuinely
  *  empty page, so the Archive can show saved puzzles instead of "no
  *  matches". */
@@ -150,30 +165,57 @@ export async function listArchivePage(opts: {
   pageSize?: number;
   includeFollowing?: boolean;
   includeMine?: boolean;
-} = {}): Promise<{ items: ArchiveFeedItem[]; nextCursor: string | null; failed: boolean }> {
-  if (!supabase) return { items: [], nextCursor: null, failed: false };
+  filter?: FeedFilter | null;
+} = {}): Promise<{
+  items: ArchiveFeedItem[];
+  nextCursor: string | null;
+  failed: boolean;
+  /** Whether the backend applied `filter`. False means the rows are
+   *  unfiltered and the caller has to narrow them itself. */
+  filtered: boolean;
+}> {
+  if (!supabase) return { items: [], nextCursor: null, failed: false, filtered: false };
   const { cursor = null, pageSize = 24, includeFollowing = true, includeMine = true } = opts;
   const c = cursor ? decodeCursor(cursor) : null;
+  // Leave the filter arguments off entirely when there's nothing to filter
+  // or the backend is known not to take them, so an unfiltered request
+  // looks exactly as it did before the arguments existed.
+  const filter = opts.filter && !feedFiltersUnsupported ? opts.filter : null;
 
-  const { data, error } = await bounded(
-    supabase.rpc("list_archive_feed", {
-      p_include_following: includeFollowing,
-      p_include_mine: includeMine,
-      p_cursor_neg_date: c?.negDate ?? null,
-      p_cursor_kind: c?.kind ?? null,
-      p_cursor_tie: c?.tie ?? null,
-      p_cursor_id: c?.itemId ?? null,
-      p_page_size: pageSize,
-      // The DB's own current_date runs in UTC, which lags a viewer ahead of
-      // UTC (e.g. AEST) by up to 11 hours — send their local date instead, so
-      // a puzzle dated for their "today" isn't hidden until UTC catches up.
-      p_viewer_date: localIsoDate(),
-    }),
-    8000,
-  );
+  const call = (withFilter: FeedFilter | null) =>
+    bounded(
+      supabase!.rpc("list_archive_feed", {
+        p_include_following: includeFollowing,
+        p_include_mine: includeMine,
+        p_cursor_neg_date: c?.negDate ?? null,
+        p_cursor_kind: c?.kind ?? null,
+        p_cursor_tie: c?.tie ?? null,
+        p_cursor_id: c?.itemId ?? null,
+        p_page_size: pageSize,
+        // The DB's own current_date runs in UTC, which lags a viewer ahead of
+        // UTC (e.g. AEST) by up to 11 hours — send their local date instead, so
+        // a puzzle dated for their "today" isn't hidden until UTC catches up.
+        p_viewer_date: localIsoDate(),
+        ...(withFilter
+          ? { p_sources: withFilter.sources, p_cryptic: withFilter.cryptic, p_sizes: withFilter.sizes }
+          : {}),
+      }),
+      8000,
+    );
+
+  let filtered = filter !== null;
+  let { data, error } = await call(filter);
+  // A backend that predates the filter arguments has no function with that
+  // signature (PostgREST: PGRST202). Remember that for the session and ask
+  // again without them; the caller filters the rows itself.
+  if (error && filter && (error as { code?: string }).code === "PGRST202") {
+    feedFiltersUnsupported = true;
+    filtered = false;
+    ({ data, error } = await call(null));
+  }
   if (error) {
     console.error("[archive] listArchivePage failed", error);
-    return { items: [], nextCursor: null, failed: true };
+    return { items: [], nextCursor: null, failed: true, filtered };
   }
   const rows = (data ?? []) as RawFeedRow[];
 
@@ -206,7 +248,7 @@ export async function listArchivePage(opts: {
   const last = rows[rows.length - 1];
   const nextCursor = rows.length === pageSize && last ? encodeCursor(last) : null;
 
-  return { items, nextCursor, failed: false };
+  return { items, nextCursor, failed: false, filtered };
 }
 
 /** One mutual's progress summary on a puzzle — what the solves projection

@@ -9,7 +9,7 @@
 // not by real OAuth (there's nothing to redirect to in mock mode).
 
 import { puzzleTypeOf, type Cell, type Clue, type Puzzle } from "../types.ts";
-import { SOURCE_ORDER, type PuzzleSource } from "./sources.ts";
+import { SOURCE_ORDER, sizeOfDims, type PuzzleSource } from "./sources.ts";
 import { patternOf } from "./pattern.ts";
 import type { AccentId } from "./theme.ts";
 
@@ -445,9 +445,15 @@ function mockListArchiveFeed(params: {
   p_cursor_tie: number | null;
   p_cursor_id: string | null;
   p_page_size: number;
+  p_sources?: string[] | null;
+  p_cryptic?: boolean | null;
+  p_sizes?: string[] | null;
 }): RawFeedRow[] {
   const today = isoDaysAgo(0);
   const viewerId = currentUserId;
+  // Mirrors the SQL function's optional filters: null/absent = no filter.
+  const sizeOk = (data: Puzzle) =>
+    params.p_sizes == null || params.p_sizes.includes(sizeOfDims(data.width, data.height));
 
   // Each flag governs only its own rows — Following and Your puzzles are
   // independent chips now (mirrors the SQL function). Own drafts always stay
@@ -464,6 +470,10 @@ function mockListArchiveFeed(params: {
         : params.p_include_following,
     )
     .filter((p) => isVisibleInFeed(p, viewerId))
+    .filter(
+      (p) => params.p_cryptic == null || (puzzleTypeOf(p.data) === "cryptic") === params.p_cryptic,
+    )
+    .filter((p) => sizeOk(p.data))
     .map((p) => ({
       kind: 0,
       item_id: p.id,
@@ -488,6 +498,8 @@ function mockListArchiveFeed(params: {
 
   const syndicatedRows: RawFeedRow[] = db.syndicated_puzzles
     .filter((s) => s.iso_date <= today) // never leak a puzzle fetched ahead of its publish date
+    .filter((s) => params.p_sources == null || params.p_sources.includes(s.source))
+    .filter((s) => sizeOk(s.data))
     .map((s) => ({
       kind: 1,
       item_id: `${s.source}:${s.puzzle_date}`,

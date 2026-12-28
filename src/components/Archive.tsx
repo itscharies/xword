@@ -1,8 +1,21 @@
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import type { PuzzleSource } from "../lib/sources.ts";
-import { SOURCES, SOURCE_SHORT, PAPERS, TYPES, TYPE_LABEL, puzzleTheme } from "../lib/sources.ts";
+import {
+  SOURCES,
+  SOURCE_ORDER,
+  SOURCE_SHORT,
+  PAPERS,
+  TYPES,
+  TYPE_LABEL,
+  SIZES,
+  SIZE_LABEL,
+  SIZE_ORDER,
+  sizeOfPattern,
+  puzzleTheme,
+} from "../lib/sources.ts";
 import { patternOf } from "../lib/pattern.ts";
 import { getFilters, setFilters, type Filters } from "../lib/theme.ts";
+import type { FeedFilter } from "../lib/puzzles.ts";
 import { Modal } from "./Modal.tsx";
 import { ThemeControls } from "./ThemeControls.tsx";
 import { SaveDataControls } from "./SaveDataControls.tsx";
@@ -73,13 +86,28 @@ const DAYS_PER_PAGE = 7;
  *  week's page usually costs a single round-trip. */
 const FETCH_PAGE_SIZE = 90;
 
-/** Distinct days in a fetched batch that are provably complete: while more
- *  rows may follow, the oldest day could still be cut by the row-based page
- *  boundary, so it doesn't count until a row from an older day (or the
- *  feed's end) confirms it. */
-function completeDayCount(list: ArchiveFeedItem[], more: boolean): number {
-  const dates = new Set(list.map((it) => it.isoDate));
-  return more && dates.size > 0 ? dates.size - 1 : dates.size;
+/** Most requests one load (the first, or a Show more) will make before
+ *  handing back whatever it has. With the filtering done in the query a
+ *  load is one or two; this only bites when the browser has to do the
+ *  narrowing itself — the Progress filter, which lives in localStorage, or a
+ *  backend that predates the feed's filter arguments — and matches are
+ *  sparse. Show more then carries on from where the search stopped. */
+const MAX_PAGES_PER_LOAD = 6;
+
+/** Distinct days in a fetched batch that hold a match and are provably
+ *  complete: while more rows may follow, the oldest fetched day could still
+ *  be cut by the row-based page boundary, so it doesn't count until a row
+ *  from an older day (or the feed's end) confirms it. Counting days *with a
+ *  match*, not days fetched, is what lets a sparse filter load until it has
+ *  a page worth showing. */
+function completeDayCount(
+  list: ArchiveFeedItem[],
+  more: boolean,
+  matches: (it: ArchiveFeedItem) => boolean,
+): number {
+  const dates = new Set(list.filter(matches).map((it) => it.isoDate));
+  const oldest = list[list.length - 1]?.isoDate;
+  return more && oldest !== undefined && dates.has(oldest) ? dates.size - 1 : dates.size;
 }
 
 /** The community entries in the Sources filter row — they sit beside the
@@ -141,7 +169,7 @@ function FilterChips({
 }
 
 /** The puzzle archive: one merged, backend-paginated feed of syndicated and
- *  community puzzles, grouped into a section per date, with Paper/Type/
+ *  community puzzles, grouped into a section per date, with Sources/Type/Size/
  *  Progress filters and a show/hide toggle for puzzles from people you
  *  follow — they sort ahead of syndicated puzzles on a shared day rather
  *  than living in a separate section. */
@@ -212,7 +240,7 @@ export function Archive({
   // stale pre-update closure value, so whichever call ran last silently won
   // and could resurrect an already-cleared filter in localStorage.
   const [filters, setFiltersState] = useState(getFilters);
-  const { papers: rawPapers, types, progress } = filters;
+  const { papers: rawPapers, types, sizes, progress } = filters;
   // Signed out, the community chips aren't offered — drop any persisted
   // ones too, so a stale selection can't silently hide every paper.
   const papers = user ? rawPapers : rawPapers.filter((p) => !COMMUNITY_CHIPS.includes(p));
@@ -254,6 +282,21 @@ export function Archive({
       return next;
     });
   };
+  const toggleSize = (z: string) => {
+    setFiltersState((f) => {
+      const sizes = f.sizes.includes(z) ? f.sizes.filter((x) => x !== z) : [...f.sizes, z];
+      const next = { ...f, sizes };
+      setFilters(next);
+      return next;
+    });
+  };
+  const clearSizes = () => {
+    setFiltersState((f) => {
+      const next = { ...f, sizes: [] };
+      setFilters(next);
+      return next;
+    });
+  };
   const toggleProgress = (p: string) => {
     setFiltersState((f) => {
       const progress = f.progress.includes(p) ? f.progress.filter((x) => x !== p) : [...f.progress, p];
@@ -270,9 +313,62 @@ export function Archive({
     });
   };
   const clearFilters = () => {
-    const next: Filters = { papers: [], types: [], progress: [] };
+    const next: Filters = { papers: [], types: [], sizes: [], progress: [] };
     setFiltersState(next);
     setFilters(next);
+  };
+
+  // What the feed query itself can narrow to — everything but Progress,
+  // which lives in this browser's localStorage. A syndicated puzzle's paper
+  // and type are both properties of its source, so the Sources and Type rows
+  // fold into one list of sources; community puzzles take the type directly.
+  const feedFilter = useMemo<FeedFilter | null>(() => {
+    const paperNames = papers.filter((p) => !COMMUNITY_CHIPS.includes(p));
+    const narrowsSources = papers.length > 0 || types.length > 0;
+    const filter: FeedFilter = {
+      sources: narrowsSources
+        ? SOURCE_ORDER.filter(
+            (s) =>
+              (papers.length === 0 || paperNames.includes(SOURCES[s].paper)) &&
+              (types.length === 0 || types.includes(SOURCES[s].type)),
+          )
+        : null,
+      cryptic: types.length === 1 ? types[0] === "Cryptic" : null,
+      sizes: sizes.length > 0 ? SIZE_ORDER.filter((z) => sizes.includes(SIZE_LABEL[z])) : null,
+    };
+    return filter.sources || filter.cryptic !== null || filter.sizes ? filter : null;
+  }, [papers, types, sizes]);
+  // Every filter change reloads from the top: the rows the query returns
+  // depend on it, and a sparse filter needs older pages than are buffered.
+  const filterKey = JSON.stringify([papers, types, sizes, progress]);
+
+  // The progress filter applies to every item, community or syndicated —
+  // they just look their status up from a different store (keyed by puzzle
+  // id for community, source/date for syndicated).
+  const matchesProgress = (prog: Progress | null) =>
+    progress.length === 0 || progress.includes(progressStatus(prog));
+
+  // The full filter, applied here as well as in the query: Progress can
+  // only be checked here, and a backend that predates the query's filter
+  // arguments sends everything. A puzzle whose grid the feed didn't send
+  // can't be sized, so it's let through rather than hidden.
+  const matches = (it: ArchiveFeedItem): boolean => {
+    if (sizes.length > 0) {
+      const size = sizeOfPattern(it.pattern);
+      if (size && !sizes.includes(SIZE_LABEL[size])) return false;
+    }
+    if (it.kind === "syndicated") {
+      const meta = SOURCES[it.source!];
+      if (papers.length > 0 && !papers.includes(meta.paper)) return false;
+      if (types.length > 0 && !types.includes(meta.type)) return false;
+      return matchesProgress(loadProgress(it.source!, it.puzzleDate!));
+    }
+    if (types.length > 0 && !types.includes(TYPE_LABEL[it.type ?? "regular"])) return false;
+    if (papers.length > 0) {
+      const mine = !!user && it.authorProfile?.user_id === user.id;
+      if (!papers.includes(mine ? MINE_CHIP : FOLLOWING_CHIP)) return false;
+    }
+    return matchesProgress(loadCommunityProgress(it.id));
   };
 
   const [items, setItems] = useState<ArchiveFeedItem[]>([]);
@@ -282,8 +378,9 @@ export function Archive({
   const [loadingMore, setLoadingMore] = useState(false);
   const [visibleDays, setVisibleDays] = useState(DAYS_PER_PAGE);
 
-  /** Fetch pages until `target` complete days are buffered (or the feed
-   *  ends), returning the accumulated state — the caller decides whether to
+  /** Fetch pages until `target` complete days with a match are buffered
+   *  (or the feed ends, or the load's request budget runs out), returning
+   *  the accumulated state — the caller decides whether to
    *  commit it, so a reload that starts mid-fetch can drop the stale run. */
   const fetchDays = async (
     target: number,
@@ -295,13 +392,20 @@ export function Archive({
     if (getConnState() === "offline") return { ...from, hasMore: false, failed: true };
     let { items: acc, cursor: cur, hasMore: more } = from;
     let failed = false;
+    let pages = 0;
     try {
-      while (more && completeDayCount(acc, more) < target) {
+      while (more && completeDayCount(acc, more, matches) < target && pages++ < MAX_PAGES_PER_LOAD) {
         // Bounded here as well as by the query's own abort signal: the
         // client awaits a token refresh *before* the request, and offline
         // that alone can take ~25 s (see lib/timeout.ts).
         const { items: page, nextCursor, failed: pageFailed } = await withTimeout(
-          listArchivePage({ cursor: cur, pageSize: FETCH_PAGE_SIZE, includeFollowing, includeMine }),
+          listArchivePage({
+            cursor: cur,
+            pageSize: FETCH_PAGE_SIZE,
+            includeFollowing,
+            includeMine,
+            filter: feedFilter,
+          }),
           8000,
           "archive feed",
         );
@@ -333,10 +437,10 @@ export function Archive({
   // nothing had actually been re-fetched.
   const [feedUnavailable, setFeedUnavailable] = useState(false);
 
-  // (Re)load from the top whenever sign-in state or the Following/Your
-  // puzzles chips change — all of these affect which rows the backend even
-  // returns, so a client-side re-filter of already-loaded pages isn't
-  // enough. Also reloads on an online/offline transition, so coming back
+  // (Re)load from the top whenever sign-in state or any filter changes —
+  // all of these affect which rows the backend returns (or, for Progress,
+  // how far back the search has to reach), so a client-side re-filter of
+  // already-loaded pages isn't enough. Also reloads on an online/offline transition, so coming back
   // online automatically retries a feed that couldn't be reached, instead of
   // leaving the offline list showing indefinitely. The generation counter
   // also invalidates any in-flight Show more.
@@ -354,7 +458,7 @@ export function Archive({
       setLoading(false);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [includeFollowing, includeMine, user?.id, online]);
+  }, [includeFollowing, includeMine, filterKey, user?.id, online]);
 
   // The ref guards against double-clicks synchronously; the state drives the
   // in-flight placeholder.
@@ -376,12 +480,6 @@ export function Archive({
     });
   };
 
-  // The progress filter applies to every item, community or syndicated —
-  // they just look their status up from a different store (keyed by puzzle
-  // id for community, source/date for syndicated).
-  const matchesProgress = (prog: Progress | null) =>
-    progress.length === 0 || progress.includes(progressStatus(prog));
-
   // The row-based fetch can cut the oldest buffered day in half, so hold
   // that day back until a later page (or the feed's end) confirms it's
   // complete — a day never renders with only some of its puzzles. If the
@@ -393,14 +491,28 @@ export function Archive({
     return settled.length > 0 ? settled : items;
   }, [items, hasMore]);
 
-  // Reveal only the first `visibleDays` days of the settled buffer — a
+  // The Sources row covers both worlds: paper chips match syndicated
+  // puzzles, the Following/Your puzzles chips match community ones. Type and
+  // Size cover both too. Filtered before the days are counted out below, so
+  // a "page" is a week of days that have something to show, however far
+  // apart they fall.
+  const matchedItems = useMemo(
+    () => settledItems.filter(matches),
+    // filterKey stands in for the filter arrays `matches` closes over;
+    // progressVersion is a cache-buster: the progress reads hit
+    // localStorage, which a mark-solved swipe changes without any prop moving.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [settledItems, filterKey, user, progressVersion],
+  );
+
+  // Reveal only the first `visibleDays` days of the matched buffer — a
   // fetch may overshoot the week, and the surplus stays banked for the next
   // Show more (which then reveals it without a network round-trip).
-  const visibleItems = useMemo(() => {
+  const filteredItems = useMemo(() => {
     let seen = 0;
     let prevIso: string | null = null;
     const out: ArchiveFeedItem[] = [];
-    for (const it of settledItems) {
+    for (const it of matchedItems) {
       if (it.isoDate !== prevIso) {
         if (seen === visibleDays) break; // items arrive date-ordered
         seen++;
@@ -409,38 +521,18 @@ export function Archive({
       out.push(it);
     }
     return out;
-  }, [settledItems, visibleDays]);
+  }, [matchedItems, visibleDays]);
 
   // Whether Show more has anything left to reveal: unrevealed banked days,
   // or more rows behind the cursor.
   const settledDayCount = useMemo(
-    () => new Set(settledItems.map((it) => it.isoDate)).size,
-    [settledItems],
+    () => new Set(matchedItems.map((it) => it.isoDate)).size,
+    [matchedItems],
   );
 
-  // The Sources row covers both worlds: paper chips match syndicated
-  // puzzles, the Following/Your puzzles chips match community ones. Type
-  // covers both too — syndicated items get theirs from their source's
-  // metadata, community ones from their own type field (author-picked or
-  // size-derived server-side).
-  const filteredItems = useMemo(() => {
-    return visibleItems.filter((it) => {
-      if (it.kind === "syndicated") {
-        const meta = SOURCES[it.source!];
-        if (papers.length > 0 && !papers.includes(meta.paper)) return false;
-        if (types.length > 0 && !types.includes(meta.type)) return false;
-        return matchesProgress(loadProgress(it.source!, it.puzzleDate!));
-      }
-      if (types.length > 0 && !types.includes(TYPE_LABEL[it.type ?? "regular"])) return false;
-      if (papers.length > 0) {
-        const mine = !!user && it.authorProfile?.user_id === user.id;
-        if (!papers.includes(mine ? MINE_CHIP : FOLLOWING_CHIP)) return false;
-      }
-      return matchesProgress(loadCommunityProgress(it.id));
-    });
-    // progressVersion is a cache-buster: the progress reads above hit
-    // localStorage, which a mark-solved swipe changes without any prop moving.
-  }, [visibleItems, papers, types, progress, user, progressVersion]);
+  // How far back the loaded rows reach — what an empty or short result can
+  // honestly claim to have searched.
+  const searchedBackTo = items.length > 0 ? items[items.length - 1].isoDate : null;
 
   // Group by date — items arrive from the server already sorted newest-day
   // first, community-before-syndicated within a day, so insertion order into
@@ -455,7 +547,7 @@ export function Archive({
     return [...byDate.entries()];
   }, [filteredItems]);
 
-  const filterCount = papers.length + types.length + progress.length;
+  const filterCount = papers.length + types.length + sizes.length + progress.length;
 
   return (
     <div className="app archive">
@@ -544,7 +636,14 @@ export function Archive({
               />
             ) : (
               <div className="archive-empty">
-                <p>No puzzles match these filters.</p>
+                {/* With more feed behind the cursor, nothing found so far
+                    isn't nothing at all — say how far the search got, and
+                    let Show more (below) carry it on. */}
+                <p>
+                  {hasMore && searchedBackTo
+                    ? `No puzzles match these filters back to ${formatDate(searchedBackTo)}.`
+                    : "No puzzles match these filters."}
+                </p>
                 <button className="btn" onClick={clearFilters}>
                   Clear filters
                 </button>
@@ -600,7 +699,7 @@ export function Archive({
       {!loading && !loadingMore && (hasMore || settledDayCount > visibleDays) && (
         <div className="archive-more">
           <button className="btn" onClick={loadMore}>
-            Show more
+            {days.length === 0 ? "Search further back" : "Show more"}
           </button>
         </div>
       )}
@@ -659,6 +758,8 @@ export function Archive({
             />
 
             <FilterChips label="Type" options={TYPES} values={types} onToggle={toggleType} onClear={clearTypes} />
+
+            <FilterChips label="Size" options={SIZES} values={sizes} onToggle={toggleSize} onClear={clearSizes} />
 
             <FilterChips
               label="Progress"
@@ -1345,9 +1446,10 @@ function CommunityItem({
           <span className="ai-source">{item.title}</span>
           <span className="ai-author">
             {isMine ? "By you" : `By ${item.authorProfile?.display_name} · @${item.authorProfile?.username}`}
-            {/* Only the non-default types get a tag — "Crossword" on every
+            {/* Only the non-default kinds get a tag — "Crossword" on every
                 regular row would just be noise. */}
-            {(item.type === "mini" || item.type === "cryptic") && ` · ${TYPE_LABEL[item.type]}`}
+            {item.type === "mini" && " · Mini"}
+            {item.type === "cryptic" && " · Cryptic"}
           </span>
         </div>
       </div>

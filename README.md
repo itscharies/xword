@@ -45,7 +45,10 @@ Sources span six papers:
   for the cryptic and mini, classic AcrossLite `.puz` for the daily
   (Monday to Saturday) and Sunday crosswords.
 
-Each source has a `paper` and a `type`, which drive the archive's two filters.
+Each source has a `paper` and a `type` (Crossword or Cryptic), which drive the
+archive's Sources and Type filters. Size (Extra Large, Large, Midi, Mini) is a
+third filter, read off each puzzle's own grid rather than its source. All three
+are applied in the feed query (`list_archive_feed`), not in the browser.
 
 ### The source format
 

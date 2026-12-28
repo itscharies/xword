@@ -30,8 +30,11 @@ export interface SourceMeta {
   label: string;
   /** Publisher — drives the "Paper" filter. */
   paper: string;
-  /** Coarse kind — drives the "Type" filter: Crossword, Midi, Mini, or Cryptic. */
-  type: "Crossword" | "Midi" | "Mini" | "Cryptic";
+  /** How it's clued — drives the "Type" filter. How big it is is a separate
+   *  axis (see PuzzleSize), read off each puzzle's own grid rather than its
+   *  source, since one source can run several sizes (a 15x15 daily and a
+   *  21x21 Sunday). */
+  type: "Crossword" | "Cryptic";
 }
 
 export const SOURCES: Record<PuzzleSource, SourceMeta> = {
@@ -42,13 +45,13 @@ export const SOURCES: Record<PuzzleSource, SourceMeta> = {
     paper: "Seattle Times",
     type: "Crossword",
   },
-  "st-midi": { label: "Seattle Times Midi", paper: "Seattle Times", type: "Midi" },
+  "st-midi": { label: "Seattle Times Midi", paper: "Seattle Times", type: "Crossword" },
   "st-midi-modern": {
     label: "Seattle Times Modern Midi",
     paper: "Seattle Times",
-    type: "Midi",
+    type: "Crossword",
   },
-  "st-mini": { label: "Seattle Times Mini", paper: "Seattle Times", type: "Mini" },
+  "st-mini": { label: "Seattle Times Mini", paper: "Seattle Times", type: "Crossword" },
   "gdn-quick": { label: "Guardian Quick", paper: "Guardian", type: "Crossword" },
   "gdn-cryptic": { label: "Guardian Cryptic", paper: "Guardian", type: "Cryptic" },
   "gdn-quiptic": { label: "Guardian Quiptic", paper: "Guardian", type: "Cryptic" },
@@ -57,7 +60,7 @@ export const SOURCES: Record<PuzzleSource, SourceMeta> = {
     paper: "Guardian",
     type: "Cryptic",
   },
-  "gdn-mini": { label: "Guardian Mini", paper: "Guardian", type: "Mini" },
+  "gdn-mini": { label: "Guardian Mini", paper: "Guardian", type: "Crossword" },
   "ind-daily": {
     label: "Independent Daily Crossword",
     paper: "Independent",
@@ -69,13 +72,13 @@ export const SOURCES: Record<PuzzleSource, SourceMeta> = {
     type: "Crossword",
   },
   "ind-cryptic": { label: "Independent Cryptic", paper: "Independent", type: "Cryptic" },
-  "ind-mini": { label: "Independent Mini", paper: "Independent", type: "Mini" },
+  "ind-mini": { label: "Independent Mini", paper: "Independent", type: "Crossword" },
   "tny-crossword": {
     label: "New Yorker Crossword",
     paper: "New Yorker",
     type: "Crossword",
   },
-  "tny-mini": { label: "New Yorker Mini", paper: "New Yorker", type: "Mini" },
+  "tny-mini": { label: "New Yorker Mini", paper: "New Yorker", type: "Crossword" },
 };
 
 /** What a puzzle is called once its paper is already named beside it — the
@@ -102,9 +105,8 @@ export const SOURCE_SHORT: Record<PuzzleSource, string> = {
 };
 
 /** Display + tie-break order when several puzzles share a date. The first
- * appearance of each `type` here also sets the Type filter order, so the Midi
- * and a Mini source sit before the first Cryptic to give Crossword, Midi, Mini,
- * Cryptic. */
+ * appearance of each `type` here also sets the Type filter order: Crossword,
+ * then Cryptic. */
 export const SOURCE_ORDER: PuzzleSource[] = [
   "nyt",
   "latimes",
@@ -126,13 +128,47 @@ export const SOURCE_ORDER: PuzzleSource[] = [
 ];
 
 /** Community puzzles carry a PuzzleType instead of a source — map it onto
- * the same three display strings SourceMeta.type uses, so one Type filter
- * covers both worlds. */
+ * the same display strings SourceMeta.type uses, so one Type filter covers
+ * both worlds. A community "mini" is a size, not a way of cluing: it's a
+ * Crossword here and a Mini under the Size filter. */
 export const TYPE_LABEL: Record<PuzzleType, SourceMeta["type"]> = {
   regular: "Crossword",
-  mini: "Mini",
+  mini: "Crossword",
   cryptic: "Cryptic",
 };
+
+/** How big a grid is, by its longer side. The keys are what the feed query
+ * filters on — puzzle_size() in supabase/migrations is the SQL twin and the
+ * two must stay in lockstep. */
+export type PuzzleSize = "xl" | "large" | "midi" | "mini";
+
+/** Display + filter order, biggest first. */
+export const SIZE_ORDER: PuzzleSize[] = ["xl", "large", "midi", "mini"];
+
+export const SIZE_LABEL: Record<PuzzleSize, string> = {
+  xl: "Extra Large",
+  large: "Large",
+  midi: "Midi",
+  mini: "Mini",
+};
+
+/** The Size filter's chips, in display order. */
+export const SIZES: string[] = SIZE_ORDER.map((s) => SIZE_LABEL[s]);
+
+/** Mini up to 7 (5x5 to 7x7), Midi up to 12 (9x9 to 11x11), Large up to 18
+ * (the 13x13 and 15x15 dailies), Extra Large beyond (the 21x21 Sundays). */
+export function sizeOfDims(width: number, height: number): PuzzleSize {
+  const side = Math.max(width, height);
+  return side <= 7 ? "mini" : side <= 12 ? "midi" : side <= 18 ? "large" : "xl";
+}
+
+/** A puzzle's size from its feed thumbnail pattern (lib/pattern.ts: rows
+ * joined by "/", one character per cell). Null when the feed sent none. */
+export function sizeOfPattern(pattern: string | null | undefined): PuzzleSize | null {
+  if (!pattern) return null;
+  const rows = pattern.split("/");
+  return sizeOfDims(Math.max(...rows.map((r) => r.length)), rows.length);
+}
 
 /** Distinct papers / types in display order, for the archive filters. */
 export const PAPERS: string[] = [

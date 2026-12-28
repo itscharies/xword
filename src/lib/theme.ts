@@ -1,4 +1,5 @@
 import { brandMarkSvg } from "./brandMark.ts";
+import { SIZES, TYPES } from "./sources.ts";
 export type Mode = "light" | "dark" | "system";
 
 /** Selectable bright accent colours (kept in sync with [data-accent] in CSS). */
@@ -336,8 +337,10 @@ export interface Filters {
    *  "papers" so selections persisted before the community chips joined
    *  the row keep working. */
   papers: string[];
-  /** Same idea for lib/sources.ts's TYPES (Crossword/Midi/Mini/Cryptic). */
+  /** Same idea for lib/sources.ts's TYPES (Crossword/Cryptic). */
   types: string[];
+  /** Same idea for lib/sources.ts's SIZES (Extra Large/Large/Midi/Mini). */
+  sizes: string[];
   /** "Complete" / "In progress" / "Not started" — multi-select. */
   progress: string[];
 }
@@ -349,11 +352,15 @@ export function getFilters(): Filters {
     const f = raw ? (JSON.parse(raw) as Partial<Filters>) : {};
     return {
       papers: Array.isArray(f.papers) ? f.papers : [],
-      types: Array.isArray(f.types) ? f.types : [],
+      // Mini and Midi used to be types; they're sizes now. Drop any value
+      // the Type row no longer offers, so a selection saved before the split
+      // can't silently hide everything.
+      types: Array.isArray(f.types) ? f.types.filter((t) => TYPES.includes(t)) : [],
+      sizes: Array.isArray(f.sizes) ? f.sizes.filter((z) => SIZES.includes(z)) : [],
       progress: Array.isArray(f.progress) ? f.progress : [],
     };
   } catch {
-    return { papers: [], types: [], progress: [] };
+    return { papers: [], types: [], sizes: [], progress: [] };
   }
 }
 
