@@ -5,8 +5,8 @@ import { isoFromYymmdd, weekdayFromIso } from "./dates.ts";
 
 /**
  * Parse the classic AcrossLite `.puz` binary format (as served by Arkadium's
- * Stanley Newman Sunday Crossword feed). Layout, per the format long-documented
- * at https://code.google.com/archive/p/puz/wikis/FileFormat.wiki:
+ * Stanley Newman daily and Sunday crossword feeds). Layout, per the format
+ * long-documented at https://code.google.com/archive/p/puz/wikis/FileFormat.wiki:
  *
  *   0x00  file checksum (2 bytes, unused here)
  *   0x02  "ACROSS&DOWN\0" magic (12 bytes)

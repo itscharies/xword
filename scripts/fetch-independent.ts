@@ -2,12 +2,15 @@
 // Each feed is keyed by a plain date string, so — unlike the Guardian's
 // numbered-issue walk — we just request the last N days directly.
 //
-// Three feeds, reverse-engineered from the "arena5" game config baked into
+// Four feeds, reverse-engineered from the "arena5" game config baked into
 // each Arkadium game bundle (arenaxstorage-blob/arenax-games/<sdk>/.../static/js/main.js):
 //   - daily cryptic: Crossword Compiler XML, daily
 //   - daily mini: Crossword Compiler XML, daily (a shared "arkadiumMini" feed,
 //     not Independent-specific content, but it's what the Independent's own
 //     Mini page serves)
+//   - daily: classic AcrossLite .puz binary from the same Stanley Newman
+//     feed family as the Sunday. Its Sunday file is the 21x21 Sunday
+//     crossword again, so we take it Monday to Saturday only
 //   - Sunday: classic AcrossLite .puz binary, published Sundays only
 //
 // (The Premier Crossword, also on the Independent's site, is served through
@@ -76,6 +79,15 @@ const FEEDS: Feed[] = [
       `https://ams.cdn.arkadiumhosted.com/assets/gamesfeed/minicrossword/puzzle_mini_${date}.xml`,
     async fetchAndParse(date) {
       return parseIndependent(await fetchText(this.url(date)), this.source, date);
+    },
+  },
+  {
+    source: "ind-daily",
+    weekdays: [1, 2, 3, 4, 5, 6],
+    url: (date) =>
+      `https://ams.cdn.arkadiumhosted.com/assets/gamesfeed/stanley-newman-ftp/daily/puzzle_${date}.puz`,
+    async fetchAndParse(date) {
+      return parsePuz(await fetchBuffer(this.url(date)), this.source, date);
     },
   },
   {

@@ -17,6 +17,7 @@ export type PuzzleSource =
   | "gdn-quiptic"
   | "gdn-quick-cryptic"
   | "gdn-mini"
+  | "ind-daily"
   | "ind-sunday"
   | "ind-cryptic"
   | "ind-mini"
@@ -51,6 +52,11 @@ export const SOURCES: Record<PuzzleSource, SourceMeta> = {
     type: "Cryptic",
   },
   "gdn-mini": { label: "Guardian Mini", paper: "Guardian", type: "Mini" },
+  "ind-daily": {
+    label: "Independent Daily Crossword",
+    paper: "Independent",
+    type: "Crossword",
+  },
   "ind-sunday": {
     label: "Independent Sunday Crossword",
     paper: "Independent",
@@ -80,6 +86,7 @@ export const SOURCE_SHORT: Record<PuzzleSource, string> = {
   "gdn-quiptic": "Quiptic",
   "gdn-quick-cryptic": "Quick Cryptic",
   "gdn-mini": "Mini",
+  "ind-daily": "Daily Crossword",
   "ind-sunday": "Sunday Crossword",
   "ind-cryptic": "Cryptic",
   "ind-mini": "Mini",
@@ -101,6 +108,7 @@ export const SOURCE_ORDER: PuzzleSource[] = [
   "gdn-quiptic",
   "gdn-quick-cryptic",
   "gdn-mini",
+  "ind-daily",
   "ind-sunday",
   "ind-cryptic",
   "ind-mini",

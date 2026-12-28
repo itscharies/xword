@@ -40,9 +40,10 @@ Sources span six papers:
 - **New Yorker** (`tny-crossword`, `tny-mini`) — each date's page embeds a game
   UUID; the puzzle comes from the Condé puzzles API as a markdown payload
   (grid + clues).
-- **Independent** (`ind-sunday`, `ind-cryptic`, `ind-mini`) — Arkadium's
-  per-day feeds, keyed by plain date string: Crossword Compiler XML for the
-  cryptic and mini, classic AcrossLite `.puz` for the Sunday crossword.
+- **Independent** (`ind-daily`, `ind-sunday`, `ind-cryptic`, `ind-mini`) —
+  Arkadium's per-day feeds, keyed by plain date string: Crossword Compiler XML
+  for the cryptic and mini, classic AcrossLite `.puz` for the daily
+  (Monday to Saturday) and Sunday crosswords.
 
 Each source has a `paper` and a `type`, which drive the archive's two filters.
 
