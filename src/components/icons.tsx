@@ -3,7 +3,7 @@
 //
 // Sharp throughout, to sit with the sharp-edged type: square stroke ends,
 // mitred corners, and no rounded rectangles. Only what is round by nature
-// stays round (heads, rings, the gear, the speech bubble). A line whose end
+// stays round (heads, rings, the speech bubble). A line whose end
 // lands on another path's corner takes `butt` (see `flush`) so its square
 // cap doesn't poke out past that corner.
 
@@ -141,11 +141,12 @@ export const InfoIcon = () => (
   </svg>
 );
 
-// Settings: a gear (Feather "settings").
+// Settings: a gear with eight flat-topped teeth, drawn as straight edges so
+// it stays sharp like the rest of the set; only the hub is round.
 export const SettingsIcon = () => (
   <svg {...base} strokeWidth={2}>
-    <circle cx="12" cy="12" r="3" />
-    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    <circle cx="12" cy="12" r="2.6" />
+    <path d="M10.3 5.42L10.43 2.63L13.57 2.63L13.7 5.42L15.45 6.14L17.52 4.27L19.73 6.48L17.86 8.55L18.58 10.3L21.37 10.43L21.37 13.57L18.58 13.7L17.86 15.45L19.73 17.52L17.52 19.73L15.45 17.86L13.7 18.58L13.57 21.37L10.43 21.37L10.3 18.58L8.55 17.86L6.48 19.73L4.27 17.52L6.14 15.45L5.42 13.7L2.63 13.57L2.63 10.43L5.42 10.3L6.14 8.55L4.27 6.48L6.48 4.27L8.55 6.14z" />
   </svg>
 );
 
