@@ -13,6 +13,7 @@ import type { PuzzleSource } from "../src/lib/sources.ts";
 const SITE = "https://www.theguardian.com/crosswords";
 
 const TYPES: Array<{ source: PuzzleSource; slug: string }> = [
+  { source: "gdn-quick", slug: "quick" },
   { source: "gdn-cryptic", slug: "cryptic" },
   { source: "gdn-quiptic", slug: "quiptic" },
   { source: "gdn-quick-cryptic", slug: "quick-cryptic" },
@@ -22,8 +23,13 @@ const TYPES: Array<{ source: PuzzleSource; slug: string }> = [
 const DAYS = Number(process.argv[2]) || 14;
 const MAX_PER_TYPE = DAYS + 5; // safety cap on how far back to walk
 
+// Say plainly what we are. The Guardian answers 403 to a client that claims to
+// be a browser ("Mozilla/5.0") without behaving like one, but serves an honest
+// non-browser client normally.
+const USER_AGENT = "xword-fetcher/0.1 (personal crossword app)";
+
 async function fetchText(url: string): Promise<string> {
-  const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" } });
+  const res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.text();
 }
