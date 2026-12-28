@@ -30,14 +30,17 @@ import { isoFromYymmdd, weekdayFromIso } from "./dates.ts";
 /**
  * The puzzle's own name from a .puz title field, or "" if it has none. The
  * Stanley Newman feeds shout it in capitals, and the daily one prefixes the
- * date: "12/28/26 WHISTLE WHILE YOU WORK" -> "Whistle While You Work".
+ * date: "12/28/26 WHISTLE WHILE YOU WORK" -> "Whistle While You Work". They
+ * also write a double quote as two apostrophes: THE ''IN'' CROWD. Acronyms
+ * can't be told from words, so EGOT comes out "Egot".
  */
 export function puzTheme(rawTitle: string): string {
   return rawTitle
     .replace(/^\s*\d{1,2}\/\d{1,2}\/\d{2,4}\s*/, "")
+    .replace(/''/g, '"')
     .trim()
     .toLowerCase()
-    .replace(/(^|[\s\-("])([a-z])/g, (_, lead: string, ch: string) => lead + ch.toUpperCase());
+    .replace(/(^|[\s\-("&])([a-z])/g, (_, lead: string, ch: string) => lead + ch.toUpperCase());
 }
 
 export function parsePuz(buf: Buffer, source: PuzzleSource, date: string): Puzzle {
