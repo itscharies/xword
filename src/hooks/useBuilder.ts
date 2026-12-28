@@ -882,6 +882,26 @@ export function useBuilder() {
     };
   }, [grid, clueText, links, date, title, author, editor, width, height, autoEnumerate, puzzleType, cryptic]);
 
+  // Filling starts from a square that can hold a letter: if the selection
+  // is sitting on a black one (the top-left corner is where it starts, and a
+  // painted or imported grid may have blacked it out), move to the nearest
+  // open square — reading order breaks ties.
+  useEffect(() => {
+    if (mode !== "fill" || !grid[active.row]?.[active.col]?.black) return;
+    let best: Pos | null = null;
+    let bestDist = Infinity;
+    grid.forEach((line, row) =>
+      line.forEach((cell, col) => {
+        const dist = Math.abs(row - active.row) + Math.abs(col - active.col);
+        if (!cell.black && dist < bestDist) {
+          best = { row, col };
+          bestDist = dist;
+        }
+      }),
+    );
+    if (best) setActive(best);
+  }, [mode, grid, active]);
+
   // Unsaved-changes flag, driving the leave-page warnings in Builder.tsx.
   // Any content edit sets it (cursor, mode and selection moves don't count);
   // saving a draft/fix or publishing marks the state clean again, and
