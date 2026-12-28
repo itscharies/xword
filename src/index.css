@@ -3938,8 +3938,11 @@ html.sc-locked {
 
   /* Each clue list is a card, headed the way the home page heads a paper:
      the name on the card's own surface over a rule. The column keeps a
-     shadow's width of room so the hard shadow isn't clipped. */
-  .solver .clues { padding: 0 var(--sh) var(--sh) 0; }
+     shadow's width of room below so the hard shadow isn't clipped; on the
+     right the card runs to the page edge, flush with the buttons above,
+     and its shadow hangs into the margin as theirs do. The two cards sit
+     as far apart as those buttons (.actionbar-controls' gap). */
+  .solver .clues { padding: 0 0 var(--sh) 0; gap: 10px; }
   .solver .clue-col {
     background: var(--surface);
     border: var(--bw) solid var(--line);
