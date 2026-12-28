@@ -141,12 +141,13 @@ export const InfoIcon = () => (
   </svg>
 );
 
-// Settings: a gear with eight flat-topped teeth, drawn as straight edges so
-// it stays sharp like the rest of the set; only the hub is round.
+// Settings: a gear with seven flat-topped, tapered teeth, drawn as straight edges so
+// it stays sharp like the rest of the set; only the hub is round. It fills
+// nearly the whole box: a toothed ring reads smaller than a solid shape.
 export const SettingsIcon = () => (
-  <svg {...base} strokeWidth={2}>
-    <circle cx="12" cy="12" r="2.6" />
-    <path d="M10.3 5.42L10.43 2.63L13.57 2.63L13.7 5.42L15.45 6.14L17.52 4.27L19.73 6.48L17.86 8.55L18.58 10.3L21.37 10.43L21.37 13.57L18.58 13.7L17.86 15.45L19.73 17.52L17.52 19.73L15.45 17.86L13.7 18.58L13.57 21.37L10.43 21.37L10.3 18.58L8.55 17.86L6.48 19.73L4.27 17.52L6.14 15.45L5.42 13.7L2.63 13.57L2.63 10.43L5.42 10.3L6.14 8.55L4.27 6.48L6.48 4.27L8.55 6.14z" />
+  <svg {...base} strokeWidth={2.2}>
+    <circle cx="12" cy="12" r="2.9" />
+    <path d="M9.89 5.01L10.53 1.81L13.47 1.81L14.11 5.01L16.15 5.99L19.05 4.5L20.89 6.79L18.78 9.29L19.28 11.5L22.27 12.84L21.61 15.7L18.34 15.61L16.93 17.38L17.75 20.55L15.1 21.82L13.13 19.21L10.87 19.21L8.9 21.82L6.25 20.55L7.07 17.38L5.66 15.61L2.39 15.7L1.73 12.84L4.72 11.5L5.22 9.29L3.11 6.79L4.95 4.5L7.85 5.99z" />
   </svg>
 );
 
