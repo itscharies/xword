@@ -60,18 +60,30 @@ export function BuilderGrid({ b }: { b: Builder }) {
   };
   useEffect(() => clearPress, []);
 
-  // While a stroke or marquee is under way the finger belongs to it. iOS
-  // doesn't reliably leave the page still on touch-action alone, so the
-  // scroll is also refused here — which takes a non-passive listener, and
+  // A finger that came down on a square belongs to the grid until it lifts —
+  // a tap, a stroke, or a long press that may become a marquee. iOS doesn't
+  // reliably leave the page still on touch-action alone, and once a scroll
+  // has started it can't be refused, so every touchmove of the gesture is
+  // refused here from the first — which takes a non-passive listener, and
   // React's onTouchMove is passive.
+  const touchHeld = useRef(false);
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const hold = (e: TouchEvent) => {
-      if ((painting.current || dragging.current) && e.cancelable) e.preventDefault();
+      if (touchHeld.current && e.cancelable) e.preventDefault();
+    };
+    const lift = () => {
+      touchHeld.current = false;
     };
     el.addEventListener("touchmove", hold, { passive: false });
-    return () => el.removeEventListener("touchmove", hold);
+    el.addEventListener("touchend", lift);
+    el.addEventListener("touchcancel", lift);
+    return () => {
+      el.removeEventListener("touchmove", hold);
+      el.removeEventListener("touchend", lift);
+      el.removeEventListener("touchcancel", lift);
+    };
   }, []);
 
   const cellsBetween = (
@@ -124,6 +136,7 @@ export function BuilderGrid({ b }: { b: Builder }) {
     const el = e.target as Element;
     if (el.hasPointerCapture?.(e.pointerId)) el.releasePointerCapture(e.pointerId);
     lastCell.current = { r, c };
+    if (e.pointerType === "touch") touchHeld.current = true;
     if (mode === "paint") {
       painting.current = true;
       paintBlack.current = !b.isPainted(r, c);
@@ -142,10 +155,19 @@ export function BuilderGrid({ b }: { b: Builder }) {
       dragging.current = false;
       dragOp.current = b.selected.has(keyOf(r, c)) ? "remove" : "add";
       pressAt.current = { x: e.clientX, y: e.clientY };
+      const pointerId = e.pointerId;
       pressTimer.current = window.setTimeout(() => {
         pressTimer.current = null;
         if (!start.current) return;
         dragging.current = true;
+        // From here every move of this finger comes to the grid, wherever
+        // it wanders — so the drag can't be dropped by crossing a square's
+        // edge or the grid's.
+        try {
+          containerRef.current?.setPointerCapture(pointerId);
+        } catch {
+          // The finger already lifted; the release handler has it.
+        }
         const set = new Set<string>();
         if (!grid[r][c].black) set.add(keyOf(r, c));
         previewRef.current = set;
