@@ -27,6 +27,19 @@ import { isoFromYymmdd, weekdayFromIso } from "./dates.ts";
  *         then \0-terminated strings: title, author, copyright, each clue in
  *         grid reading order, notes.
  */
+/**
+ * The puzzle's own name from a .puz title field, or "" if it has none. The
+ * Stanley Newman feeds shout it in capitals, and the daily one prefixes the
+ * date: "12/28/26 WHISTLE WHILE YOU WORK" -> "Whistle While You Work".
+ */
+export function puzTheme(rawTitle: string): string {
+  return rawTitle
+    .replace(/^\s*\d{1,2}\/\d{1,2}\/\d{2,4}\s*/, "")
+    .trim()
+    .toLowerCase()
+    .replace(/(^|[\s\-("])([a-z])/g, (_, lead: string, ch: string) => lead + ch.toUpperCase());
+}
+
 export function parsePuz(buf: Buffer, source: PuzzleSource, date: string): Puzzle {
   if (buf.toString("latin1", 0x02, 0x0e) !== "ACROSS&DOWN\0") {
     throw new Error(`${date}: not a .puz file (bad magic)`);
@@ -101,8 +114,10 @@ export function parsePuz(buf: Buffer, source: PuzzleSource, date: string): Puzzl
     date,
     isoDate: iso,
     weekday: weekdayFromIso(iso),
-    title: SOURCES[source].label,
-    author: author || title || "",
+    // A title that differs from the source label is read as the puzzle's
+    // theme (see puzzleTheme in src/lib/sources.ts).
+    title: puzTheme(title) || SOURCES[source].label,
+    author: author || "",
     editor: "",
     width,
     height,
