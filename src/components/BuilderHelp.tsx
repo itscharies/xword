@@ -49,7 +49,9 @@ export function BuilderHelp({ tool, mobile }: { tool: BuilderTool; mobile: boole
           {mobile ? (
             <li>
               Write the selected word's clue in the bar above the keyboard.{" "}
-              <strong>+ Link</strong> ties it to another clue ("See 5-Down").
+The <strong>B</strong> and <strong>I</strong> buttons make the selected
+              text bold or italic, and the chain button links it to other clues
+              ("See 5-Down").
             </li>
           ) : null}
           {mobile ? (
@@ -61,8 +63,8 @@ export function BuilderHelp({ tool, mobile }: { tool: BuilderTool; mobile: boole
           ) : (
             <li>
               Write the selected word's clue in the bar above the grid; Tab moves on
-              to the next word, Enter goes back to the grid. <strong>+ Link</strong>{" "}
-              ties it to another clue ("See 5-Down"). Ctrl/⌘+B and Ctrl/⌘+I make the
+              to the next word, Enter goes back to the grid. The chain button at its end
+              links it to other clues ("See 5-Down"). Ctrl/⌘+B and Ctrl/⌘+I make the
               selected text **bold** or *italic*. The lists beside the grid show
               every clue with its letters so far — click one to select that word.
               Shift-click or drag on the grid to select several squares.

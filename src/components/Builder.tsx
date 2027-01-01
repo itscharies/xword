@@ -11,7 +11,7 @@ import { setLeaveGuard } from "../lib/navGuard.ts";
 import type { Puzzle } from "../types.ts";
 import { SIZE_LABEL, type PuzzleSource } from "../lib/sources.ts";
 import { BuilderGrid } from "./BuilderGrid.tsx";
-import { BuilderClues, ClueLinks } from "./BuilderClues.tsx";
+import { BuilderClues, ClueLinkMenu } from "./BuilderClues.tsx";
 import { BuilderSuggestStrip } from "./BuilderSuggestions.tsx";
 import { useMediaQuery } from "../hooks/useMediaQuery.ts";
 import { MobileKeyboard } from "./MobileKeyboard.tsx";
@@ -43,7 +43,6 @@ import {
   ResetIcon,
   UploadIcon,
   UserIcon,
-  LinkIcon,
 } from "./icons.tsx";
 
 const TOOLS: SelectOption<BuilderTool>[] = [
@@ -198,18 +197,26 @@ export function Builder({
   const [showPublish, setShowPublish] = useState(false);
   const [showReset, setShowReset] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
-  // The clue bar's link editor: tucked behind "+ Link" until asked for, but
-  // always shown for a clue that already has links.
-  const [showLinks, setShowLinks] = useState(false);
-  const linksOpen = showLinks || b.activeLinks.length > 0;
-  useEffect(() => setShowLinks(false), [activeKey]);
-  // Removing a clue's last link tucks the editor away again.
-  const linkCount = b.activeLinks.length;
-  const prevLinkCount = useRef(linkCount);
-  useEffect(() => {
-    if (prevLinkCount.current > 0 && linkCount === 0) setShowLinks(false);
-    prevLinkCount.current = linkCount;
-  }, [linkCount]);
+  // The clue field, and bold / italic applied to its selection — by the
+  // Cmd/Ctrl+B and +I shortcuts, or the B and I buttons a phone shows.
+  const clueInput = useRef<HTMLInputElement>(null);
+  const applyMark = (mark: "**" | "*") => {
+    const el = clueInput.current;
+    if (!el || !activeKey) return;
+    const next = toggleMark(
+      el.value,
+      el.selectionStart ?? el.value.length,
+      el.selectionEnd ?? el.value.length,
+      mark,
+    );
+    b.setClue(activeKey, next.value);
+    // The field is controlled: put the selection back once the new text has
+    // been rendered into it.
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(next.start, next.end);
+    });
+  };
 
   // Header line under the title: who, when, and what kind of puzzle.
   const byline = [
@@ -394,6 +401,7 @@ export function Builder({
             {b.activeSlot.direction === "across" ? "A" : "D"}
           </button>
           <input
+            ref={clueInput}
             value={b.clueText.get(activeKey) ?? ""}
             placeholder="Write the clue…"
             aria-label="Clue"
@@ -409,17 +417,7 @@ export function Builder({
               const letter = e.key.toLowerCase();
               if ((e.metaKey || e.ctrlKey) && !e.altKey && (letter === "b" || letter === "i")) {
                 e.preventDefault();
-                const el = e.currentTarget;
-                const next = toggleMark(
-                  el.value,
-                  el.selectionStart ?? el.value.length,
-                  el.selectionEnd ?? el.value.length,
-                  letter === "b" ? "**" : "*",
-                );
-                b.setClue(activeKey, next.value);
-                // The field is controlled: put the selection back once the
-                // new text has been rendered into it.
-                requestAnimationFrame(() => el.setSelectionRange(next.start, next.end));
+                applyMark(letter === "b" ? "**" : "*");
                 return;
               }
               if (e.key !== "Enter") return;
@@ -427,17 +425,24 @@ export function Builder({
               e.currentTarget.blur();
             }}
           />
-          {!linksOpen && (
-            <button
-              className="builder-bar-link"
-              onClick={() => setShowLinks(true)}
-              aria-label="Link this clue to another"
-            >
-              <LinkIcon />
-            </button>
-          )}
+          {/* No Cmd/Ctrl on a phone keyboard: buttons for the same two
+              marks. Holding the pointer's default keeps the field focused
+              (and its selection, and the keyboard up) through the tap. */}
+          {mobile &&
+            (["**", "*"] as const).map((mark) => (
+              <button
+                key={mark}
+                className={`builder-bar-mark ${mark === "*" ? "italic" : ""}`}
+                onPointerDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => applyMark(mark)}
+                aria-label={mark === "**" ? "Bold" : "Italic"}
+              >
+                {mark === "**" ? "B" : "I"}
+              </button>
+            ))}
+          <ClueLinkMenu b={b} sourceKey={activeKey} />
         </div>
-        {linksOpen && <ClueLinks b={b} sourceKey={activeKey} />}
       </div>
     
   );

@@ -9,8 +9,8 @@ export interface SelectOption<T extends string> {
 }
 
 /**
- * Single-choice dropdown: a button showing the current option (icon + label
- * + chevron) that opens a `.menu` listbox. Used instead of a native
+ * The dropdown both controls below are made of: a trigger button that opens
+ * a `.menu` listbox. Used instead of a native
  * `<select>` where options carry icons, and where focus must stay on a
  * button rather than a form field — the builder types into the grid from
  * the window's keydown, which a focused `<select>` would swallow.
@@ -19,19 +19,30 @@ export interface SelectOption<T extends string> {
  * Space picks, Escape closes. The menu flips to open upward or hang from
  * the trigger's right edge when it would otherwise leave the viewport.
  */
-export function Select<T extends string>({
-  value,
+function Dropdown<T extends string>({
   options,
-  onChange,
+  isSelected,
+  onPick,
+  closeOnPick,
   label,
+  ariaLabel,
+  trigger,
+  triggerClassName = "btn select-trigger",
   className = "",
   disabled,
 }: {
-  value: T;
   options: SelectOption<T>[];
-  onChange: (value: T) => void;
-  /** Accessible name for the control, e.g. "Tool". */
+  isSelected: (value: T) => boolean;
+  onPick: (value: T) => void;
+  /** Single choice closes on a pick; picking several keeps the menu open. */
+  closeOnPick: boolean;
+  /** Names the listbox, e.g. "Tool". */
   label: string;
+  /** Names the trigger, e.g. "Tool: Paint". */
+  ariaLabel: string;
+  /** What the trigger button shows. */
+  trigger: ReactNode;
+  triggerClassName?: string;
   className?: string;
   disabled?: boolean;
 }) {
@@ -40,7 +51,6 @@ export function Select<T extends string>({
   const [place, setPlace] = useState({ up: false, right: false });
   const wrapRef = useRef<HTMLDivElement>(null);
   const id = useId();
-  const current = options.find((o) => o.value === value) ?? options[0];
 
   // Tap/click elsewhere closes (pointerdown: iOS never blurs a tapped button).
   useEffect(() => {
@@ -62,14 +72,14 @@ export function Select<T extends string>({
         right: r.left + r.width / 2 > window.innerWidth / 2,
       });
     }
-    setCursor(Math.max(0, options.findIndex((o) => o.value === value)));
+    setCursor(Math.max(0, options.findIndex((o) => isSelected(o.value))));
     setOpen(true);
   };
 
   const pick = (o: SelectOption<T>) => {
-    if (o.disabled) return;
-    setOpen(false);
-    if (o.value !== value) onChange(o.value);
+    if (!o || o.disabled) return;
+    if (closeOnPick) setOpen(false);
+    onPick(o.value);
   };
 
   const move = (dir: 1 | -1) => {
@@ -108,7 +118,7 @@ export function Select<T extends string>({
     <div className={`select ${className}`} ref={wrapRef}>
       <button
         type="button"
-        className="btn select-trigger"
+        className={triggerClassName}
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKeyDown}
         disabled={disabled}
@@ -117,13 +127,9 @@ export function Select<T extends string>({
         aria-expanded={open}
         aria-controls={open ? `${id}-list` : undefined}
         aria-activedescendant={open ? `${id}-${cursor}` : undefined}
-        aria-label={`${label}: ${current.label}`}
+        aria-label={ariaLabel}
       >
-        {current.icon && <span className="btn-icon">{current.icon}</span>}
-        <span className="select-value">{current.label}</span>
-        <span className="btn-caret">
-          <ChevronDownIcon />
-        </span>
+        {trigger}
       </button>
       {open && (
         <div
@@ -131,6 +137,7 @@ export function Select<T extends string>({
           role="listbox"
           id={`${id}-list`}
           aria-label={label}
+          aria-multiselectable={!closeOnPick || undefined}
         >
           {options.map((o, i) => (
             <button
@@ -138,7 +145,7 @@ export function Select<T extends string>({
               type="button"
               id={`${id}-${i}`}
               role="option"
-              aria-selected={o.value === value}
+              aria-selected={isSelected(o.value)}
               disabled={o.disabled}
               tabIndex={-1}
               className={i === cursor ? "active" : ""}
@@ -147,7 +154,7 @@ export function Select<T extends string>({
             >
               {o.icon && <span className="btn-icon">{o.icon}</span>}
               <span className="select-option-label">{o.label}</span>
-              {o.value === value && (
+              {isSelected(o.value) && (
                 <span className="select-check">
                   <CheckIcon />
                 </span>
@@ -157,5 +164,92 @@ export function Select<T extends string>({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Single-choice dropdown: the trigger shows the current option (icon + label
+ * + chevron), and picking another closes the menu.
+ */
+export function Select<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+  className,
+  disabled,
+}: {
+  value: T;
+  options: SelectOption<T>[];
+  onChange: (value: T) => void;
+  /** Accessible name for the control, e.g. "Tool". */
+  label: string;
+  className?: string;
+  disabled?: boolean;
+}) {
+  const current = options.find((o) => o.value === value) ?? options[0];
+  return (
+    <Dropdown
+      options={options}
+      isSelected={(v) => v === value}
+      onPick={(v) => v !== value && onChange(v)}
+      closeOnPick
+      label={label}
+      ariaLabel={`${label}: ${current.label}`}
+      className={className}
+      disabled={disabled}
+      trigger={
+        <>
+          {current.icon && <span className="btn-icon">{current.icon}</span>}
+          <span className="select-value">{current.label}</span>
+          <span className="btn-caret">
+            <ChevronDownIcon />
+          </span>
+        </>
+      }
+    />
+  );
+}
+
+/**
+ * Pick-several dropdown: every chosen option carries a check, picking one
+ * toggles it and leaves the menu open. The trigger is the caller's own —
+ * typically an icon button — since there is no single value to show.
+ */
+export function MultiSelect<T extends string>({
+  values,
+  options,
+  onToggle,
+  label,
+  children,
+  triggerClassName,
+  className,
+  disabled,
+}: {
+  values: T[];
+  options: SelectOption<T>[];
+  /** Called with the option picked and whether that turns it on. */
+  onToggle: (value: T, on: boolean) => void;
+  /** Accessible name for the control, e.g. "Linked clues". */
+  label: string;
+  /** The trigger button's content. */
+  children: ReactNode;
+  triggerClassName?: string;
+  className?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <Dropdown
+      options={options}
+      isSelected={(v) => values.includes(v)}
+      onPick={(v) => onToggle(v, !values.includes(v))}
+      closeOnPick={false}
+      label={label}
+      ariaLabel={values.length ? `${label}: ${values.length} chosen` : label}
+      triggerClassName={triggerClassName}
+      className={className}
+      disabled={disabled}
+      trigger={children}
+    />
   );
 }

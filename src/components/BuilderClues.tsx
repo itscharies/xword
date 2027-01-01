@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { MultiSelect } from "./Select.tsx";
 import { LinkIcon } from "./icons.tsx";
 import { clueMarkdownToHtml } from "../lib/clueFormat.ts";
 import type { Cell, Clue, Direction } from "../types.ts";
@@ -8,66 +9,6 @@ import { slotKey, enumerationOf } from "../hooks/useBuilder.ts";
 import { readWord, type WordStart } from "../lib/numbering.ts";
 
 const dirShort = (d: Direction) => (d === "across" ? "A" : "D");
-
-/** Manage the cross-references on the active clue: chips to remove, a dropdown
- *  to add a link to any other clue. */
-function LinkEditor({
-  b,
-  sourceKey,
-  byKey,
-  all,
-}: {
-  b: Builder;
-  sourceKey: string;
-  byKey: Map<string, WordStart>;
-  all: WordStart[];
-}) {
-  const linkedKeys = b.links.get(sourceKey) ?? [];
-  const available = all.filter(
-    (t) => slotKey(t) !== sourceKey && !linkedKeys.includes(slotKey(t)),
-  );
-  return (
-    <div className="clue-links" onClick={(e) => e.stopPropagation()}>
-      <span className="clue-links-label" role="img" aria-label="Links" title="Links">
-        <LinkIcon />
-      </span>
-      {linkedKeys.map((k) => {
-        const t = byKey.get(k);
-        return (
-          <button
-            key={k}
-            className="link-chip"
-            onClick={() => b.unlinkClue(sourceKey, k)}
-            title="Remove link"
-          >
-            {t ? `${t.number}${dirShort(t.direction)}` : "?"} ×
-          </button>
-        );
-      })}
-      <select
-        className="text-input compact"
-        value=""
-        onChange={(e) => e.target.value && b.linkClue(sourceKey, e.target.value)}
-      >
-        <option value="">+ link…</option>
-        {available.map((t) => (
-          <option key={slotKey(t)} value={slotKey(t)}>
-            {t.number}
-            {dirShort(t.direction)}
-            {readWord(b.grid, t) ? ` ${wordPattern(b.grid, t)}` : ""}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-}
-
-/** The link editor for one clue on its own (the mobile clue bar). */
-export function ClueLinks({ b, sourceKey }: { b: Builder; sourceKey: string }) {
-  const all = [...b.acrossStarts, ...b.downStarts];
-  const byKey = new Map(all.map((s) => [slotKey(s), s]));
-  return <LinkEditor b={b} sourceKey={sourceKey} byKey={byKey} all={all} />;
-}
 
 /** One word's squares as they stand, a dot for each still blank — so the
  *  letters line up with their places in the grid ("·A··E"). */
@@ -79,6 +20,34 @@ function wordPattern(grid: Cell[][], s: Omit<WordStart, "number">): string {
     out += grid[r][c].solution || "·";
   }
   return out;
+}
+
+/** The clue bar's link button: a dropdown of every other clue, the linked
+ *  ones checked — pick one to link it ("See 5-Down"), again to unlink. The
+ *  button carries the number of links once there are any. */
+export function ClueLinkMenu({ b, sourceKey }: { b: Builder; sourceKey: string }) {
+  const linked = b.links.get(sourceKey) ?? [];
+  const options = [...b.acrossStarts, ...b.downStarts]
+    .filter((t) => slotKey(t) !== sourceKey)
+    .map((t) => ({
+      value: slotKey(t),
+      label:
+        `${t.number}${dirShort(t.direction)}` +
+        (readWord(b.grid, t) ? ` ${wordPattern(b.grid, t)}` : ""),
+    }));
+  return (
+    <MultiSelect
+      className="builder-bar-links"
+      triggerClassName={`builder-bar-link ${linked.length ? "on" : ""}`}
+      label="Linked clues"
+      values={linked}
+      options={options}
+      onToggle={(key, on) => (on ? b.linkClue(sourceKey, key) : b.unlinkClue(sourceKey, key))}
+    >
+      <LinkIcon />
+      {linked.length > 0 && <span>{linked.length}</span>}
+    </MultiSelect>
+  );
 }
 
 /** The editor's clue columns: the solver's own list (ClueList), fed from the
