@@ -5,17 +5,28 @@ import { cursorClue, type RemoteCursor } from "../hooks/useSession.ts";
 import { clueEnumeration, formatClue } from "../lib/clueFormat.ts";
 import { getStrikeFilledClues } from "../lib/theme.ts";
 
+/** What the list reads from the solver — narrow enough that the editor can
+ *  stand in for it (BuilderClues) and show its words in the same list. */
+export type ClueListModel = Pick<
+  Crossword,
+  "activeClue" | "active" | "clueAt" | "linkedNumbers" | "entries" | "selectClue"
+>;
+
 function Column({
   title,
   direction,
   clues,
   xw,
+  preview,
+  emptyLabel,
   remote,
 }: {
   title: string;
   direction: Direction;
   clues: Clue[];
-  xw: Crossword;
+  xw: ClueListModel;
+  preview?: (clue: Clue, direction: Direction) => string;
+  emptyLabel?: string;
   /** Co-op: "across-12" / "down-3" -> the peers whose cursor sits on that
    *  clue (up to four, matching the grid's stack cap). */
   remote: Map<string, RemoteCursor[]> | null;
@@ -94,8 +105,15 @@ function Column({
             >
               <span className="cn">{clue.number}</span>
               <span className="ct">
-                <span dangerouslySetInnerHTML={{ __html: formatClue(clue.clue) }} />
+                {emptyLabel && !clue.clue.trim() ? (
+                  <span className="clue-empty">{emptyLabel}</span>
+                ) : (
+                  <span dangerouslySetInnerHTML={{ __html: formatClue(clue.clue) }} />
+                )}
                 <span className="enum"> ({clueEnumeration(clue)})</span>
+                {preview && (
+                  <span className="clue-answer">{preview(clue, direction)}</span>
+                )}
               </span>
               {remoteHere && (
                 <span className="clue-rc" aria-hidden>
@@ -123,9 +141,15 @@ export function ClueList({
   puzzle,
   xw,
   remoteCursors,
+  preview,
+  emptyLabel,
 }: {
-  puzzle: Puzzle;
-  xw: Crossword;
+  puzzle: Pick<Puzzle, "clues">;
+  xw: ClueListModel;
+  /** The editor: each word's letters so far, shown under its clue. */
+  preview?: (clue: Clue, direction: Direction) => string;
+  /** The editor: what stands in for a clue that hasn't been written. */
+  emptyLabel?: string;
   /** Co-op sessions: peers' cursors — their selected clue renders like the
    *  local selection in their accent (side bar + light row tint) plus an
    *  initial-letter chip. First peer paints, the local player's rows win
@@ -136,7 +160,7 @@ export function ClueList({
     if (!remoteCursors || remoteCursors.length === 0) return null;
     const map = new Map<string, RemoteCursor[]>();
     for (const cur of remoteCursors) {
-      const clue = cursorClue(xw, cur);
+      const clue = cursorClue(xw as Crossword, cur);
       if (!clue) continue;
       const k = `${clue.direction}-${clue.number}`;
       const list = map.get(k) ?? [];
@@ -154,6 +178,8 @@ export function ClueList({
         direction="across"
         clues={puzzle.clues.across}
         xw={xw}
+        preview={preview}
+        emptyLabel={emptyLabel}
         remote={remoteByClue}
       />
       <Column
@@ -161,6 +187,8 @@ export function ClueList({
         direction="down"
         clues={puzzle.clues.down}
         xw={xw}
+        preview={preview}
+        emptyLabel={emptyLabel}
         remote={remoteByClue}
       />
     </div>

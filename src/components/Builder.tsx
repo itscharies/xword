@@ -12,9 +12,8 @@ import type { Puzzle } from "../types.ts";
 import { SIZE_LABEL, type PuzzleSource } from "../lib/sources.ts";
 import { BuilderGrid } from "./BuilderGrid.tsx";
 import { BuilderClues, ClueLinks } from "./BuilderClues.tsx";
-import { BuilderSuggestions, BuilderSuggestStrip } from "./BuilderSuggestions.tsx";
+import { BuilderSuggestStrip } from "./BuilderSuggestions.tsx";
 import { useMediaQuery } from "../hooks/useMediaQuery.ts";
-import { BuilderAutofill } from "./BuilderAutofill.tsx";
 import { MobileKeyboard } from "./MobileKeyboard.tsx";
 import { RebusIcon } from "./RebusIcon.tsx";
 import { Select, type SelectOption } from "./Select.tsx";
@@ -44,6 +43,7 @@ import {
   ResetIcon,
   UploadIcon,
   UserIcon,
+  LinkIcon,
 } from "./icons.tsx";
 
 const TOOLS: SelectOption<BuilderTool>[] = [
@@ -134,6 +134,30 @@ function SizeInput({
 /** Squares with no letter, or clues with no text — the same rough
  *  completeness check applies whether the puzzle is being exported or
  *  published. */
+/** Toggle a markdown marker ("**" bold, "*" italic) around a text field's
+ *  selection: wrap it, or unwrap it if it is already wrapped. With nothing
+ *  selected the markers go in empty, caret between them. Returns the new
+ *  text and the selection to restore. */
+function toggleMark(value: string, start: number, end: number, mark: "**" | "*") {
+  const before = value.slice(0, start);
+  const inner = value.slice(start, end);
+  const after = value.slice(end);
+  const n = mark.length;
+  // Asterisks touching the selection: "**" needs two on each side; "*" needs
+  // an odd run, so the stars of a bold span aren't mistaken for italics.
+  const runBefore = /\**$/.exec(before)![0].length;
+  const runAfter = /^\**/.exec(after)![0].length;
+  const marked = (run: number) => (n === 2 ? run >= 2 : run % 2 === 1);
+  if (marked(runBefore) && marked(runAfter)) {
+    return {
+      value: before.slice(0, -n) + inner + after.slice(n),
+      start: start - n,
+      end: end - n,
+    };
+  }
+  return { value: before + mark + inner + mark + after, start: start + n, end: end + n };
+}
+
 function puzzleWarnings(puzzle: Puzzle): string[] {
   const openCells = puzzle.grid.flat().filter((c) => !c.black);
   const missingLetters = openCells.some((c) => !c.solution);
@@ -179,6 +203,13 @@ export function Builder({
   const [showLinks, setShowLinks] = useState(false);
   const linksOpen = showLinks || b.activeLinks.length > 0;
   useEffect(() => setShowLinks(false), [activeKey]);
+  // Removing a clue's last link tucks the editor away again.
+  const linkCount = b.activeLinks.length;
+  const prevLinkCount = useRef(linkCount);
+  useEffect(() => {
+    if (prevLinkCount.current > 0 && linkCount === 0) setShowLinks(false);
+    prevLinkCount.current = linkCount;
+  }, [linkCount]);
 
   // Header line under the title: who, when, and what kind of puzzle.
   const byline = [
@@ -348,6 +379,69 @@ export function Builder({
     </button>
   );
 
+  // The selected word's clue: its number (which flips across/down), the
+  // clue field, and its links. Above the keyboard on a phone; above the grid
+  // on desktop, where the solver's clue banner sits.
+  const clueBar = b.activeSlot && activeKey && (
+      <div className="builder-bar-clue">
+        <div className="builder-bar-clue-row">
+          <button
+            className="builder-bar-num"
+            onClick={b.toggleDirection}
+            aria-label={`${b.activeSlot.number} ${b.activeSlot.direction} — switch direction`}
+          >
+            {b.activeSlot.number}
+            {b.activeSlot.direction === "across" ? "A" : "D"}
+          </button>
+          <input
+            value={b.clueText.get(activeKey) ?? ""}
+            placeholder="Write the clue…"
+            aria-label="Clue"
+            enterKeyHint="done"
+            onChange={(e) => b.setClue(activeKey, e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Tab") {
+                // On to the next word's clue (or back), staying in the field.
+                e.preventDefault();
+                b.moveToClue(e.shiftKey ? -1 : 1);
+              }
+              // Cmd/Ctrl+B and +I: markdown bold / italic around the selection.
+              const letter = e.key.toLowerCase();
+              if ((e.metaKey || e.ctrlKey) && !e.altKey && (letter === "b" || letter === "i")) {
+                e.preventDefault();
+                const el = e.currentTarget;
+                const next = toggleMark(
+                  el.value,
+                  el.selectionStart ?? el.value.length,
+                  el.selectionEnd ?? el.value.length,
+                  letter === "b" ? "**" : "*",
+                );
+                b.setClue(activeKey, next.value);
+                // The field is controlled: put the selection back once the
+                // new text has been rendered into it.
+                requestAnimationFrame(() => el.setSelectionRange(next.start, next.end));
+                return;
+              }
+              if (e.key !== "Enter") return;
+              e.stopPropagation(); // not the grid's "switch direction"
+              e.currentTarget.blur();
+            }}
+          />
+          {!linksOpen && (
+            <button
+              className="builder-bar-link"
+              onClick={() => setShowLinks(true)}
+              aria-label="Link this clue to another"
+            >
+              <LinkIcon />
+            </button>
+          )}
+        </div>
+        {linksOpen && <ClueLinks b={b} sourceKey={activeKey} />}
+      </div>
+    
+  );
+
   return (
     <div className="app builder">
       <header className="header">
@@ -448,16 +542,16 @@ export function Builder({
 
         <div className="main builder-main">
           <div className="board">
+            {!mobile && b.mode === "fill" && clueBar}
             <div className="builder-fit">
               <BuilderGrid b={b} />
             </div>
-            {/* On a phone autofill and the suggestions ride above the
-                keyboard instead (BuilderSuggestStrip, in the bar below). */}
-            {!mobile && <BuilderAutofill b={b} />}
-            {!mobile && <BuilderSuggestions b={b} />}
+            {/* Word suggestions and autofill, right under the grid. On a
+                phone the same row rides above the keyboard (the bar below). */}
+            {!mobile && b.mode === "fill" && <BuilderSuggestStrip b={b} />}
           </div>
-          {/* Desktop only, like the solver's clue list: on a phone clues are
-              written in the bar above the keyboard, one word at a time. */}
+          {/* Desktop only — the solver's clue list. Clues are written one
+              word at a time, in the bar above the grid (or the keyboard). */}
           {!mobile && <BuilderClues b={b} />}
         </div>
 
@@ -466,42 +560,7 @@ export function Builder({
         {b.mode === "fill" && (
           <div className="mobile-bar builder-bar">
             {mobile && <BuilderSuggestStrip b={b} />}
-            {b.activeSlot && activeKey && (
-              <div className="builder-bar-clue">
-                <div className="builder-bar-clue-row">
-                  <button
-                    className="builder-bar-num"
-                    onClick={b.toggleDirection}
-                    aria-label={`${b.activeSlot.number} ${b.activeSlot.direction} — switch direction`}
-                  >
-                    {b.activeSlot.number}
-                    {b.activeSlot.direction === "across" ? "A" : "D"}
-                  </button>
-                  <input
-                    value={b.clueText.get(activeKey) ?? ""}
-                    placeholder="Write the clue…"
-                    aria-label="Clue"
-                    enterKeyHint="done"
-                    onChange={(e) => b.setClue(activeKey, e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key !== "Enter") return;
-                      e.stopPropagation(); // not the grid's "switch direction"
-                      e.currentTarget.blur();
-                    }}
-                  />
-                  {!linksOpen && (
-                    <button
-                      className="builder-bar-link"
-                      onClick={() => setShowLinks(true)}
-                      aria-label="Link this clue to another"
-                    >
-                      + Link
-                    </button>
-                  )}
-                </div>
-                {linksOpen && <ClueLinks b={b} sourceKey={activeKey} />}
-              </div>
-            )}
+            {mobile && clueBar}
             <MobileKeyboard xw={b} onAnagram={() => {}} />
           </div>
         )}

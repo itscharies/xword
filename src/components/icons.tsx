@@ -150,6 +150,23 @@ export const InfoIcon = () => (
   </svg>
 );
 
+// Link: two chain links (Feather "link") — a clue tied to another clue.
+export const LinkIcon = () => (
+  <svg {...base} {...flush}>
+    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+  </svg>
+);
+
+// Help: circled "?" — the info icon's sibling, for "how does this work".
+export const HelpIcon = () => (
+  <svg {...base}>
+    <circle cx="12" cy="12" r="9.5" />
+    <path d="M9.3 9.4a2.7 2.7 0 1 1 4.3 2.2c-1 .7-1.6 1.2-1.6 2.3" strokeLinecap="butt" />
+    <circle cx="12" cy="17" r="1.3" fill="currentColor" stroke="none" />
+  </svg>
+);
+
 // Settings: a gear with seven flat-topped, tapered teeth, drawn as straight edges so
 // it stays sharp like the rest of the set; only the hub is round. It fills
 // nearly the whole box: a toothed ring reads smaller than a solid shape.

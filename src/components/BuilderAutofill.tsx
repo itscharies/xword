@@ -1,10 +1,10 @@
 import type { Builder } from "../hooks/useBuilder.ts";
-import { ChevronLeftIcon, ChevronRightIcon, WandIcon } from "./icons.tsx";
+import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx";
 
 /** An autofill run's live state: progress, a verdict, or the options to
  *  walk — the count keeps climbing while the search runs, and each option
- *  shows as ghost letters on the grid until accepted. Shared by the desktop
- *  panel and the mobile suggestion row. Renders nothing while idle. */
+ *  shows as ghost letters on the grid until accepted. Shown in the
+ *  suggestion row, which it takes over. Renders nothing while idle. */
 export function AutofillStatus({ af }: { af: Builder["autofill"] }) {
   return (
     <>
@@ -91,37 +91,5 @@ export function AutofillStatus({ af }: { af: Builder["autofill"] }) {
         </>
       )}
     </>
-  );
-}
-
-/** The "fill it in for me" strip under the builder grid (desktop): start a
- *  search, then walk the fills as they stream in and accept one — all of
- *  it, or just its word for the selected slot. Ghost letters that vary across the options carry the
- *  shown letter's share of the fills, e.g. "3/8". */
-export function BuilderAutofill({ b }: { b: Builder }) {
-  const af = b.autofill;
-  if (b.mode !== "fill") return null;
-
-  return (
-    <div className="builder-autofill">
-      {af.status === "idle" && (
-        <button
-          className="btn autofill-btn"
-          onClick={af.start}
-          disabled={!af.canStart}
-          title={
-            af.canStart
-              ? "Search the word list for fills that complete the grid, branching out from the selected word"
-              : "No empty squares to fill"
-          }
-        >
-          <span className="btn-icon">
-            <WandIcon />
-          </span>
-          Fill it in for me
-        </button>
-      )}
-      <AutofillStatus af={af} />
-    </div>
   );
 }

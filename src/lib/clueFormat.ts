@@ -28,3 +28,23 @@ export function clueEnumeration(clue: { len: number; enumeration?: string }): st
 export function clueLabel(number: number, direction: "across" | "down"): string {
   return `${number}${direction === "across" ? "A" : "D"}`;
 }
+
+// The editor writes emphasis as markdown — **bold**, *italic* — which is what
+// its Cmd/Ctrl+B and +I shortcuts insert. Stored puzzles carry the inline
+// tags formatClue already understands, so the two are converted at the
+// editor's edges: to tags on export, back to markdown on import. Only a
+// marker pair hugging its text counts, so a lone asterisk (a starred clue,
+// "5 * 3") is left alone.
+
+export function clueMarkdownToHtml(text: string): string {
+  return text
+    .replace(/\*\*(\S(?:.*?\S)?)\*\*/g, "<b>$1</b>")
+    .replace(/\*(\S(?:.*?\S)?)\*/g, "<i>$1</i>");
+}
+
+export function clueHtmlToMarkdown(html: string): string {
+  return html
+    .replace(/\{\/(.*?)\/\}/g, "*$1*")
+    .replace(/<\/?(?:b|strong)>/gi, "**")
+    .replace(/<\/?(?:i|em)>/gi, "*");
+}

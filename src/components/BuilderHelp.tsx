@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { BuilderTool } from "../hooks/useBuilder.ts";
-import { InfoIcon } from "./icons.tsx";
+import { HelpIcon } from "./icons.tsx";
 import { Modal } from "./Modal.tsx";
 
 type Topic = "paint" | "fill" | "rebus" | "marks";
@@ -60,21 +60,25 @@ export function BuilderHelp({ tool, mobile }: { tool: BuilderTool; mobile: boole
             </li>
           ) : (
             <li>
-              Write clues in the list beside the grid; Tab moves to the next word. The
-              selected clue shows a <strong>+ link…</strong> picker to tie it to another
-              clue ("See 5-Down"). Shift-click or drag to select several squares.
+              Write the selected word's clue in the bar above the grid; Tab moves on
+              to the next word, Enter goes back to the grid. <strong>+ Link</strong>{" "}
+              ties it to another clue ("See 5-Down"). Ctrl/⌘+B and Ctrl/⌘+I make the
+              selected text **bold** or *italic*. The lists beside the grid show
+              every clue with its letters so far — click one to select that word.
+              Shift-click or drag on the grid to select several squares.
             </li>
           )}
           <li>
             <strong>Suggestions</strong>{" "}
-            {mobile ? "(the row above the clue)" : "(under the grid)"} are words that fit
-            the selected word, matching any letters already there. Pick one to write it
-            in.
+            {mobile ? "(the row above the clue)" : "(the row under the grid)"} are words that
+            fit the selected word, matching any letters already there, common words
+            first. Pick one to write it in
+            {mobile ? "." : "; rest the pointer on one for its definition."}
           </li>
           <li>
             <strong>The magic wand</strong> searches for fills of the whole grid,
             starting from the selected word, and shows each as ghost letters.{" "}
-            The arrows either side of the count step through them (the count keeps
+            The arrows after the count step through them (the count keeps
             climbing while the search runs); <strong>Accept grid</strong> writes
             the one shown; <strong>Accept word</strong> writes only the selected word
             from it and searches again around that word, so you can take it a word at
@@ -124,7 +128,7 @@ export function BuilderHelp({ tool, mobile }: { tool: BuilderTool; mobile: boole
         title="How the editor works"
         aria-label="How the editor works"
       >
-        <InfoIcon />
+        <HelpIcon />
       </button>
       {open && (
         <Modal title="Using the editor" onClose={() => setOpen(false)}>

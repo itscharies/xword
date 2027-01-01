@@ -149,8 +149,6 @@ summary,
 .tip-panel,
 .menu,
 .clue-banner,
-.builder-autofill,
-.builder-suggest,
 .def-popover {
   --nested-shadow: none;
   --nested-press: none;
@@ -2482,19 +2480,6 @@ html.sc-locked {
     repeating-linear-gradient(0deg, var(--grid-line) 0 1px, transparent 1px calc(100% / 15));
 }
 
-/* Suggestion-chip placeholders in the builder side panel — same grid,
-   padding, and max-height as .builder-suggest-list so the loaded chips land
-   in place. The chip count overshoots and the cap crops it, since a typical
-   pattern fills the list to its max-height at any column count. */
-.sk-chips {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-  gap: 4px;
-  padding: 6px;
-  max-height: 220px;
-  overflow: hidden;
-}
-
 /* ---- clickable title (opens the archive) ------------------------------- */
 
 .title-link {
@@ -3162,7 +3147,12 @@ html.sc-locked {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
+  display: inline-flex;
+  align-items: center;
 }
+.builder-bar-link svg,
+.clue-links-label svg { display: block; width: 18px; height: 18px; }
+.clue-links-label { display: inline-flex; }
 
 /* Word suggestions as the keyboard bar's top row: one line, scrolled
    sideways, running out to both screen edges. */
@@ -3256,23 +3246,18 @@ span.builder-strip-wand { color: var(--muted); padding: 0 2px; }
   background: color-mix(in srgb, var(--accent-2) 33%, transparent);
 }
 
-/* Clue editor: each row carries a text input + an answer skeleton. */
-.builder-clue { align-items: flex-start !important; }
-.builder-clue-body {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  flex: 1;
-  min-width: 0;
-}
-/* The clue field fills its row; sizing comes from .text-input.compact. */
-.builder-clue-body .text-input { width: 100%; }
+/* The editor's clue list (the solver's ClueList): each word's letters so
+   far sit on their own line under its clue, a dot per blank square. */
+.clue-empty { color: var(--muted); font-style: italic; }
 .clue-answer {
   font-family: ui-monospace, monospace;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 2px;
   color: var(--muted);
+  display: block;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
 }
 
 /* Cross-reference editor shown on the active clue row. */
@@ -3369,19 +3354,6 @@ span.builder-strip-wand { color: var(--muted); padding: 0 2px; }
   z-index: 2;
 }
 
-/* The "fill it in for me" strip between the grid and the suggestions. */
-.builder-autofill {
-  border: var(--bw) solid var(--line);
-  box-shadow: var(--sh) var(--sh) 0 var(--shadow-col);
-  background: var(--surface);
-  width: min(92vw, 560px);
-  max-width: 100%;
-  padding: 8px 10px;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 .autofill-msg {
   flex: 1;
   min-width: 140px;
@@ -3400,67 +3372,38 @@ span.builder-strip-wand { color: var(--muted); padding: 0 2px; }
 .autofill-pager button { padding: 6px; }
 .autofill-pager svg { display: block; }
 
-/* ---- builder fill suggestions ------------------------------------------- */
-.builder-suggest {
-  border: var(--bw) solid var(--line);
-  box-shadow: var(--sh) var(--sh) 0 var(--shadow-col);
-  background: var(--surface);
-  width: min(92vw, 560px);
-  max-width: 100%;
-}
-.builder-suggest-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
-  border-bottom: 2px solid var(--line);
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--muted);
-}
-.builder-suggest-pat {
-  font-family: ui-monospace, monospace;
-  letter-spacing: 2px;
-  color: var(--fg);
-}
-.builder-suggest-msg {
-  margin: 0;
-  padding: 10px;
-  font-size: 13px;
-  color: var(--muted);
-}
-.builder-suggest-list {
-  list-style: none;
-  margin: 0;
-  padding: 6px;
+/* The grid takes whatever its column leaves it, at every width: as wide as
+   the column when the height allows, otherwise sized off the leftover height
+   (100cqh, less the hard shadow that hangs below it) times its aspect ratio. */
+.builder-fit {
+  flex: 1 1 auto;
+  min-height: 0;
+  container-type: size;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-  gap: 4px;
-  max-height: 220px;
-  overflow-y: auto;
+  place-items: center;
 }
-.builder-suggest-list button {
-  width: 100%;
-  text-align: left;
-  background: var(--surface-2);
-  border: 2px solid transparent;
-  padding: 5px 8px;
-  font-weight: 600;
-  font-size: 13px;
-  letter-spacing: 0.5px;
+.builder-fit .grid {
+  width: min(100%, calc((100cqh - var(--sh)) * var(--cols) / var(--rows)));
 }
-@media (hover: hover) {
-  .builder-suggest-list button:hover {
-    background: var(--accent-2);
-    color: #000;
+
+/* Desktop editor layout, as the solver's: the page fits the viewport, the
+   board takes the left 60% and the clue columns the rest, and only the clue
+   lists scroll. The suggestion row sits right under the fitted grid, so the
+   words are always on screen. */
+@media (min-width: 821px) {
+  .builder.app { height: 100dvh; }
+  .builder .main {
+    grid-template-columns: minmax(0, 6fr) minmax(0, 4fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
   }
-}
-.builder-suggest-list button:active {
-  background: var(--accent);
-  color: #000;
+  .builder .board { min-height: 0; }
+  .builder-fit { place-items: start center; }
+  /* Not full-bleed here (that's for the phone's keyboard bar): the row ends
+     where the grid's shadow does, with room for its own buttons' shadows. */
+  .builder .board > .builder-strip { margin: 0; padding: 0 0 4px; }
+  /* The clue bar spans the board column, above the grid. */
+  .builder .board > .builder-bar-clue { margin-right: var(--sh); }
 }
 
 /* Hover-to-define popover (fixed to the viewport at the chip's position). */
@@ -3609,22 +3552,11 @@ span.builder-strip-wand { color: var(--muted); padding: 0 2px; }
     min-height: 0;
   }
   .builder-body .board { flex: 1 1 auto; min-height: 0; }
-  .builder-fit {
-    flex: 1 1 auto;
-    min-height: 0;
-    container-type: size;
-    display: grid;
-    place-items: center;
-  }
-  .builder-fit .grid {
-    width: min(100%, calc((100cqh - var(--sh)) * var(--cols) / var(--rows)));
-  }
   /* The fitted grid never needs the page to scroll under it, so every tool
      owns its touches here — not just the paint tools (base rule): a finger
      drag in Fill draws a multi-select marquee instead of being taken by
      the scroller and cancelled. */
   .builder-grid { touch-action: none; }
-  .builder-body .builder-autofill { width: 100%; }
   /* No keyboard bar (paint tools): keep the grid's shadow off the screen edge. */
   .builder-body > .main:last-child {
     padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
@@ -3908,6 +3840,25 @@ span.builder-strip-wand { color: var(--muted); padding: 0 2px; }
   background-position: right 4px center;
   background-size: 10px;
 }
+
+.mock-auth-close {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 0 2px;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+/* Collapsed: a small tab on the screen's left edge, arrow pointing out. */
+.mock-auth-tab {
+  left: 0;
+  padding: 6px 2px;
+  border-left: 0;
+  color: var(--fg);
+  cursor: pointer;
+}
+.mock-auth-tab svg { display: block; width: 14px; height: 14px; }
 
 /* ---- multiplayer co-op sessions ------------------------------------------ */
 

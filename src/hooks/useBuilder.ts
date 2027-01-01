@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { clueHtmlToMarkdown, clueMarkdownToHtml } from "../lib/clueFormat.ts";
 import { MINI_MAX_SIZE, type Cell, type Direction, type Puzzle, type PuzzleType } from "../types.ts";
 import { sizeOfDims } from "../lib/sources.ts";
 import { numberGrid, readWord, slotCells, type WordStart } from "../lib/numbering.ts";
@@ -834,7 +835,7 @@ export function useBuilder() {
         .map((k) => byKey.get(k))
         .filter((t): t is WordStart => Boolean(t))
         .map((t) => refLabel(t.number, t.direction));
-      const clue = appendRefs(split.clue, labels);
+      const clue = appendRefs(clueMarkdownToHtml(split.clue), labels);
       return {
         number: s.number,
         clue,
@@ -1014,7 +1015,7 @@ export function useBuilder() {
     const nextClueText = new Map<string, string>();
     for (const e of clueList) {
       const key = keyOfClue(e);
-      let text = e.c.clue;
+      let text = clueHtmlToMarkdown(e.c.clue);
       const targets = nextLinks.get(key);
       if (targets) {
         text = stripRefs(text, targets.map((t) => labelByKey.get(t)!));
@@ -1104,6 +1105,7 @@ export function useBuilder() {
     paint,
     isPainted,
     selectSlot,
+    moveToClue,
     toggleDirection,
     toggleRebus,
     typeLetter,
