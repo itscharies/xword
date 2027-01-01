@@ -104,6 +104,8 @@ import {
   SettingsIcon,
 } from "./components/icons.tsx";
 
+import { applyRestore, beginRestore, resetScroll, saveScroll } from "./lib/navScroll.ts";
+
 const MOCK_MODE = import.meta.env.VITE_MOCK_BACKEND === "1";
 
 const BASE = import.meta.env.BASE_URL; // e.g. "/xword/"
@@ -128,7 +130,9 @@ const goTo = (route: string) => {
   if (!confirmLeave()) return;
   navApproved = true;
   flushPendingPushes();
+  saveScroll();
   window.history.pushState(null, "", BASE + route);
+  resetScroll();
   window.dispatchEvent(new PopStateEvent("popstate"));
 };
 
@@ -191,6 +195,8 @@ function AppRoutes() {
         // back and stay (this drops the forward stack; best effort).
         window.history.pushState(null, "", BASE + routeRef.current);
         return;
+      } else {
+        beginRestore();
       }
       flushPendingPushes();
       setRoute(readRoute());
@@ -198,6 +204,12 @@ function AppRoutes() {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
+
+  // Back/Forward: return to where this entry was left (lib/navScroll.ts).
+  // Runs after the new view's own layout effects, so it has the last word.
+  useLayoutEffect(() => {
+    applyRestore();
+  }, [route]);
 
   // Track the OS colour scheme (for "system" mode) and draw the favicon.
   useEffect(() => {

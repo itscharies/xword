@@ -34,6 +34,7 @@ import {
 } from "./icons.tsx";
 import { JoinSessionDialog } from "./JoinSessionDialog.tsx";
 import { sessionsEnabled } from "../lib/session.ts";
+import { isRestoring } from "../lib/navScroll.ts";
 import { ArchiveDaySkeleton, ArchiveSkeleton, Sk } from "./Skeleton.tsx";
 import { loadCommunityProgress, loadProgress, type Progress } from "../lib/storage.ts";
 import { useAuth } from "../hooks/useAuthContext.tsx";
@@ -173,6 +174,18 @@ function FilterChips({
  *  Progress filters and a show/hide toggle for puzzles from people you
  *  follow — they sort ahead of syndicated puzzles on a shared day rather
  *  than living in a separate section. */
+/** The feed as the archive last showed it, kept across unmounts so a
+ *  Back/Forward return can pick up where it left off (see `restored`). */
+let feedCache: {
+  key: string;
+  items: ArchiveFeedItem[];
+  cursor: string | null;
+  hasMore: boolean;
+  visibleDays: number;
+  at: number;
+} | null = null;
+const FEED_CACHE_MAX_AGE = 6 * 60 * 60 * 1000;
+
 export function Archive({
   onPick,
   onOpenAccount,
@@ -371,12 +384,22 @@ export function Archive({
     return matchesProgress(loadCommunityProgress(it.id));
   };
 
-  const [items, setItems] = useState<ArchiveFeedItem[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(true);
-  const [loading, setLoading] = useState(true);
+  // Coming back with Back/Forward, start from the feed this view had when it
+  // was left (same filters and account) instead of refetching the first
+  // week: the scroll offset being restored only means the same place if the
+  // same days — including any Show more — are there on the first frame.
+  const feedKey = JSON.stringify([includeFollowing, includeMine, filterKey, user?.id, online]);
+  const [restored] = useState(() =>
+    isRestoring() && feedCache?.key === feedKey && Date.now() - feedCache.at < FEED_CACHE_MAX_AGE
+      ? feedCache
+      : null,
+  );
+  const [items, setItems] = useState<ArchiveFeedItem[]>(restored?.items ?? []);
+  const [cursor, setCursor] = useState<string | null>(restored?.cursor ?? null);
+  const [hasMore, setHasMore] = useState(restored?.hasMore ?? true);
+  const [loading, setLoading] = useState(!restored);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [visibleDays, setVisibleDays] = useState(DAYS_PER_PAGE);
+  const [visibleDays, setVisibleDays] = useState(restored?.visibleDays ?? DAYS_PER_PAGE);
 
   /** Fetch pages until `target` complete days with a match are buffered
    *  (or the feed ends, or the load's request budget runs out), returning
@@ -445,7 +468,12 @@ export function Archive({
   // leaving the offline list showing indefinitely. The generation counter
   // also invalidates any in-flight Show more.
   const genRef = useRef(0);
+  const skipLoadRef = useRef(!!restored);
   useEffect(() => {
+    if (skipLoadRef.current) {
+      skipLoadRef.current = false; // the restored feed stands in for this load
+      return;
+    }
     const gen = ++genRef.current;
     setLoading(true);
     setVisibleDays(DAYS_PER_PAGE);
@@ -459,6 +487,13 @@ export function Archive({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [includeFollowing, includeMine, filterKey, user?.id, online]);
+
+  useEffect(() => {
+    if (loading || (feedUnavailable && items.length === 0)) return;
+    // Only a fetch replaces `items`, so the age counts from the last fetch.
+    const at = feedCache?.items === items ? feedCache.at : Date.now();
+    feedCache = { key: feedKey, items, cursor, hasMore, visibleDays, at };
+  }, [loading, feedUnavailable, feedKey, items, cursor, hasMore, visibleDays]);
 
   // The ref guards against double-clicks synchronously; the state drives the
   // in-flight placeholder.
